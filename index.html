@@ -1,1 +1,41 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>人間鳥コンテスト V6.7</title><link rel="stylesheet" href="style.css?v=6.7"><main><h1>人間鳥コンテスト <small>V6.7</small></h1><canvas id="scene" width="640" height="360"></canvas><div id="status"></div><div id="message" aria-live="polite"></div><nav id="tabs"></nav><section id="actions"></section><button id="reset">データをリセット</button></main><script src="js/game.js?v=6.7"></script></html>
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  />
+  <title>人間鳥コンテスト Ver.7</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="style.css?v=7" />
+  <main>
+    <header>
+      <svg width="40" height="32" viewBox="0 0 40 32" aria-hidden="true">
+        <path fill="#147460" d="M0 4h40L13 31l-4-7 15-13H4zm6 10h11l-8 7z" />
+      </svg>
+      <h1>人間鳥コンテスト</h1>
+      <small>Ver.7</small><strong id="day"></strong>
+    </header>
+    <div class="layout">
+      <article>
+        <canvas
+          id="scene"
+          width="1280"
+          height="720"
+          aria-label="選手と飛行シーン"
+        ></canvas>
+        <div id="advice"></div>
+        <div id="message" role="status"></div>
+        <nav id="tabs" aria-label="行動"></nav>
+        <section id="actions"></section>
+      </article>
+      <aside id="status"></aside>
+    </div>
+    <footer>
+      <span id="storage">自動保存対応</span
+      ><button id="reset">データをリセット</button>
+    </footer>
+  </main>
+  <script src="js/scene.js?v=7"></script>
+  <script src="js/game.js?v=7"></script>
+</html>
