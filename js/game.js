@@ -26,24 +26,96 @@ const fresh = () => ({
   prizes: [0, 0],
   ledger: [[1, "初期資金", 3000, 3000]],
 });
-let s = fresh();
-try {
-  const x = JSON.parse(localStorage.getItem(key));
-  if (x && Array.isArray(x.ledger)) s = { ...s, ...x };
-} catch {}
 let tab = 0,
   task = null,
   flight = null,
   held = false,
   msg = "身体を鍛えて空を目指そう！";
-const save = () => {
+let s = fresh(),
+  snapshot = null,
+  writing = false;
+const backupKey = key + "-backup";
+function readSave(name) {
   try {
-    localStorage.setItem(key, JSON.stringify(s));
+    return localStorage.getItem(name) ?? null;
   } catch {
-    $("storage").textContent =
-      "保存できません。ブラウザの設定を確認してください";
+    $("storage").textContent = "保存領域を利用できません";
+    return null;
   }
-};
+}
+function parseSave(raw) {
+  try {
+    const x = JSON.parse(raw);
+    if (!x || !Array.isArray(x.ledger)) return null;
+    return x;
+  } catch {
+    return null;
+  }
+}
+function loadState(raw) {
+  snapshot = raw;
+  const current = parseSave(raw);
+  const backup = current ? null : parseSave(readSave(backupKey));
+  s = { ...fresh(), ...(current || backup) };
+  if (backup) $("storage").textContent = "前回のバックアップから復元しました";
+  else if (raw !== null && !current)
+    $("storage").textContent = "保存データを読み込めません。新規状態です";
+  migrate();
+}
+function syncState() {
+  const raw = readSave(key);
+  if (raw === snapshot) return false;
+  const interrupted = task || flight;
+  task = flight = null;
+  held = auto = false;
+  loadState(raw);
+  msg =
+    "別タブの進行を反映しました。" +
+    (interrupted ? "進行中の操作は費用なしで中止しました。" : "");
+  render();
+  return true;
+}
+// Compare inside the lock so two tabs finishing together cannot both
+// commit changes based on the same save.
+function commit(apply, reset = false) {
+  if (writing) return;
+  const expected = snapshot;
+  const perform = () => {
+    if (syncState() || snapshot !== expected) return;
+    apply();
+    try {
+      const data = JSON.stringify(s);
+      if (reset) localStorage.removeItem(backupKey);
+      else if (parseSave(snapshot)) {
+        try {
+          localStorage.setItem(backupKey, snapshot);
+        } catch {
+          /* Prioritize the current save if storage is full. */
+        }
+      }
+      localStorage.setItem(key, data);
+      snapshot = data;
+      $("storage").textContent = "保存済み";
+    } catch {
+      $("storage").textContent = "保存失敗・再読み込みで変更が失われます";
+    }
+    render();
+  };
+  if (typeof navigator === "undefined" || !navigator.locks) return perform();
+  writing = true;
+  navigator.locks
+    .request(key, perform)
+    .catch((error) => {
+      if (error.name === "SecurityError") perform();
+      else {
+        console.error(error);
+        $("storage").textContent = "保存に失敗しました";
+      }
+    })
+    .finally(() => {
+      writing = false;
+    });
+}
 const cap = (x) => Math.max(0, Math.min(100, x));
 const yen = (x) => x.toLocaleString("ja-JP") + "円";
 const cash = (n, label) => {
@@ -98,6 +170,28 @@ const groups = [
   ["event", "upgrade"],
 ];
 function migrate() {
+  const defaults = fresh();
+  for (const [name, value] of Object.entries(defaults)) {
+    if (typeof value === "number" && (!Number.isFinite(s[name]) || s[name] < 0))
+      s[name] = value;
+  }
+  for (const name of [...Object.keys(parts), "energy", "hunger", "fat"])
+    s[name] = cap(s[name]);
+  s.wing = Math.max(1, Math.min(4, Math.floor(s.wing)));
+  s.day = Math.max(1, Math.floor(s.day));
+  s.ledger = s.ledger.filter(
+    (row) =>
+      Array.isArray(row) &&
+      row.length >= 4 &&
+      Number.isFinite(row[2]) &&
+      Number.isFinite(row[3]),
+  );
+  s.prizes = [s.glide, s.lift].map((record, i) =>
+    Math.max(
+      prizeCount(i, record),
+      Math.min(4, Math.floor(cap(Number(s.prizes?.[i]) || 0))),
+    ),
+  );
   s.pending = { ...s.pending };
   s.fatigue = { ...fresh().fatigue, ...s.fatigue };
   for (let p in parts) {
@@ -105,13 +199,28 @@ function migrate() {
     s.pending[p] = Math.min(100 - s[p], cap(Number(s.pending[p]) || 0));
   }
 }
-migrate();
+function prizeCount(k, record) {
+  return (k ? [1, 3, 5, 10] : [20, 50, 100, 200]).filter((t) => record >= t)
+    .length;
+}
+loadState(readSave(key));
+function emergencyShift() {
+  return s.hunger < 15 && s.money < 300;
+}
+function wage() {
+  return emergencyShift() ? 300 : 1200;
+}
+function restEnergy() {
+  return s.hunger < 15 ? 70 : 100;
+}
 const cost = (k) => (k === "upgrade" ? s.wing * 1000 : cfg[k][1]);
 function reason(k) {
   const [, , energy, , part] = cfg[k];
   if (k === "upgrade" && s.wing >= 4) return "最高レベル";
   if (k === "event" && s.eventDay === s.day) return "本日出場済み";
   if (k === "work" && s.worked >= 2) return "本日勤務済み（2回）";
+  if (k === "work" && s.hunger < 15 && !emergencyShift())
+    return "満腹度15以上が必要";
   if (k === "protein" && s.protein >= 3) return "タンパク質は十分";
   if (
     k === "meal" &&
@@ -133,6 +242,8 @@ const growth = (p) =>
   Math.round(s.pending[p] * (s.hunger >= 40 ? 1 : s.hunger >= 15 ? 0.75 : 0.5));
 function thought() {
   if (s.energy < 15 && s.money < 300) return "ひと眠りして、明日はバイトだ。";
+  if (emergencyShift() && can("work"))
+    return "短時間のバイトで食事代を稼ごう。";
   if (s.money < 300)
     return can("work")
       ? "食費が心配だ。バイトに行こう。"
@@ -244,16 +355,13 @@ function render() {
     btn(
       "中止",
       () => {
-        msg =
-          task.k === "upgrade"
-            ? "中止しました。改良費はかかりません"
-            : "中止しました。消費した費用・体力は戻りません";
+        if (writing) return;
+        msg = "中止しました。費用と体力は消費していません。";
         task = null;
-        save();
         render();
       },
       false,
-      task.k === "upgrade" ? "完成時に支払い" : "費用・体力は戻りません",
+      "費用・体力は完了時に精算",
     );
     return;
   }
@@ -294,8 +402,13 @@ function render() {
     for (let k of groups[tab]) {
       const [label, , energy, , part] = cfg[k];
       const info = {
-        sleep: "翌日・疲労回復＋成長",
-        work: "+1,200円 ・ 体力−15",
+        sleep:
+          "翌日・体力" + Math.max(s.energy, restEnergy()) + "・疲労回復＋成長",
+        work:
+          (emergencyShift() ? "短時間 " : "") +
+          "+" +
+          yen(wage()) +
+          " ・ 体力−15",
         protein: "疲労−10・次の成長＋2",
         meal: "満腹＋45・体力＋25",
         event: "体力−40・1日1回",
@@ -360,21 +473,24 @@ function train(p, n, fatigue) {
   s.fatigue[p] = cap(s.fatigue[p] + fatigue);
 }
 function start(k) {
-  if (task || flight || !can(k)) return;
+  if (writing || syncState() || task || flight || !can(k)) return;
   let a = cfg[k],
     n = reps(k);
-  if (k !== "upgrade" && cost(k)) cash(-cost(k), a[0]);
-  s.energy -= a[2];
+
   task = { k, a: [...a], t: 0, n };
   if (a[4]) task.a[3] *= n / 10;
-  save();
   render();
 }
 function finish() {
+  if (task) commit(completeTask);
+}
+function completeTask() {
+  if (!task) return;
   let { k, a, n } = task,
     p = a[4];
   msg = a[0] + " 完了！";
-  if (k === "upgrade") cash(-cost(k), a[0]);
+  if (cost(k)) cash(-cost(k), a[0]);
+  s.energy -= a[2];
   if (k === "upgrade") msg = wingNames[++s.wing] + " が完成！";
   if (p) {
     train(
@@ -412,18 +528,24 @@ function finish() {
       s[p] += gain;
       s.pending[p] = 0;
     }
-    msg = "おはよう！ " + (gains.join("　") || "体力・疲労が全回復");
+    msg =
+      "おはよう！ 体力" +
+      Math.max(s.energy, restEnergy()) +
+      "・疲労回復 " +
+      gains.join("　") +
+      (s.hunger < 15 ? "（空腹で回復量低下）" : "");
     s.day++;
     recover(100);
-    s.energy = 100;
+    s.energy = Math.max(s.energy, restEnergy());
     s.hunger = cap(s.hunger - 15);
     s.worked = 0;
   }
   if (k === "work") {
-    cash(1200, "給与");
+    const pay = wage();
+    cash(pay, pay === 300 ? "短時間勤務" : "給与");
     s.worked++;
     s.hunger = cap(s.hunger - 8);
-    msg = "給与 ＋1,200円";
+    msg = "給与 ＋" + yen(pay);
   }
   if (k === "event") {
     let score = ["back", "legs", "cardio"].reduce(
@@ -440,12 +562,11 @@ function finish() {
     msg = "大会賞金 ＋" + yen(prize);
   }
   task = null;
-  save();
-  render();
 }
 function fly(k) {
   auto = held = false;
-  s.energy -= k ? 15 : 10;
+  if (writing || syncState() || flight || task || s.energy < (k ? 15 : 10))
+    return;
   flight = {
     k,
     h: k ? 0 : 5,
@@ -455,16 +576,31 @@ function fly(k) {
     peak: k ? 0 : 5,
     air: 0,
     st: 100,
+    remainder: 0,
   };
-  save();
   render();
 }
 function end() {
+  if (flight) commit(completeFlight);
+}
+function takeoffTip(f) {
+  if (f.st === 100) return "長押しか連続羽ばたきで離陸しよう。";
+  if (s.hunger < 20) return "空腹で出力が低下。食事で満腹度を20以上にしよう。";
+  if (s.fatigue.chest + s.fatigue.back > 0)
+    return "胸や背中の疲労で出力低下。睡眠で回復しよう。";
+  if (power() <= 9.8)
+    return (
+      "出力不足。胸筋・背中を鍛えて眠ろう。" +
+      (s.wing < 4 ? "翼の改良も有効。" : "")
+    );
+  return "出力に余裕がない。胸筋を鍛えて連続羽ばたきに挑戦しよう。";
+}
+function completeFlight() {
   if (!flight) return;
   let f = flight,
     v = f.k ? f.peak : f.z,
-    levels = f.k ? [1, 3, 5, 10] : [20, 50, 100, 200],
-    n = levels.filter((x) => v >= x).length;
+    n = prizeCount(f.k, v);
+  s.energy -= f.k ? 15 : 10;
   for (let i = s.prizes[f.k]; i < n; i++)
     cash([500, 1000, 2000, 4000][i], "飛行記録賞金");
   s.prizes[f.k] = Math.max(n, s.prizes[f.k]);
@@ -474,16 +610,39 @@ function end() {
   } else s.glide = Math.max(s.glide, v);
   flight = null;
   auto = held = false;
-  msg = "競技終了：" + v.toFixed(1) + "m";
-  save();
-  render();
+  msg =
+    f.k && !v
+      ? "離陸できなかった。" + takeoffTip(f)
+      : "競技終了：" + v.toFixed(1) + "m";
+}
+function advance(f, dt) {
+  f.t += dt;
+  if (!f.k) {
+    const sink =
+      (held || auto ? 0.69 : 1.35) / [0, 1, 1.13, 1.29, 1.45][s.wing];
+    dt = Math.min(dt, f.h / sink);
+    f.h = Math.max(0, f.h - dt * sink);
+    f.z += dt * (7 + s.legs * 0.09 + s.cardio * 0.045);
+  } else {
+    f.z += dt * (f.h > 0 ? 5 : 0);
+    let active = (held || auto) && f.st > 0;
+    f.st = Math.max(0, f.st - (active ? dt * (6.8 - s.cardio * 0.043) : 0));
+    f.v =
+      (f.v +
+        dt * (active ? power() * (0.8 + (0.2 * f.st) / 100) - 9.8 : -9.8)) *
+      Math.exp(-dt * 0.48);
+    f.h = Math.max(0, f.h + f.v * dt);
+    if (!f.h) f.v = 0;
+    else f.air += dt;
+    f.peak = Math.max(f.peak, f.h);
+  }
 }
 let last = performance.now(),
   lastDraw = -Infinity;
 function tick(now) {
-  let dt = Math.min(0.05, (now - last) / 1000);
+  let dt = Math.min(0.25, (now - last) / 1000);
   last = now;
-  if (task) {
+  if (task && !writing) {
     task.t += dt;
     let q = Math.min(1, task.t / task.a[3]);
     $("message").textContent =
@@ -498,40 +657,32 @@ function tick(now) {
         : Math.floor(q * 100) + "%");
     if (q >= 1) finish();
   }
-  if (flight) {
-    let f = flight;
-    f.t += dt;
-    if (!f.k) {
-      f.h -=
-        (dt * (held || auto ? 0.69 : 1.35)) / [0, 1, 1.13, 1.29, 1.45][s.wing];
-      f.z += dt * (7 + s.legs * 0.09 + s.cardio * 0.045);
-    } else {
-      f.z += dt * (f.h > 0 ? 5 : 0);
-      let active = (held || auto) && f.st > 0;
-      f.st = Math.max(0, f.st - (active ? dt * (6.8 - s.cardio * 0.043) : 0));
-      f.v =
-        (f.v +
-          dt * (active ? power() * (0.8 + (0.2 * f.st) / 100) - 9.8 : -9.8)) *
-        Math.exp(-dt * 0.48);
-      f.h = Math.max(0, f.h + f.v * dt);
-      if (!f.h) f.v = 0;
-      else f.air += dt;
-      f.peak = Math.max(f.peak, f.h);
+  if (flight && !writing) {
+    const f = flight;
+    f.remainder += dt;
+    const step = 1 / 120;
+    while (f.remainder + 1e-10 >= step) {
+      f.remainder -= step;
+      advance(f, step);
+      if (
+        (!f.k && f.h <= 1e-9) ||
+        (f.k && f.h === 0 && (f.peak > 0 || f.t > 9)) ||
+        f.t >= 60
+      ) {
+        f.z = Math.round(f.z * 1e9) / 1e9;
+        end();
+        break;
+      }
     }
-    $("message").textContent =
-      "距離 " +
-      f.z.toFixed(1) +
-      "m 高度 " +
-      f.h.toFixed(1) +
-      "m スタミナ " +
-      Math.round(f.st) +
-      "%";
-    if (
-      (!f.k && f.h <= 0) ||
-      (f.k && f.h === 0 && (f.peak > 0 || f.t > 9)) ||
-      f.t > 60
-    )
-      end();
+    if (flight && !writing)
+      $("message").textContent =
+        "距離 " +
+        f.z.toFixed(1) +
+        "m 高度 " +
+        f.h.toFixed(1) +
+        "m スタミナ " +
+        Math.round(f.st) +
+        "%";
   }
   if (task || flight || now - lastDraw >= 100) {
     draw();
@@ -541,14 +692,19 @@ function tick(now) {
 }
 $("reset").onclick = () => {
   if (confirm("セーブデータを消去しますか？")) {
-    s = fresh();
-    migrate();
-    task = flight = null;
-    auto = held = false;
-    save();
-    render();
+    commit(() => {
+      s = fresh();
+      migrate();
+      task = flight = null;
+      auto = held = false;
+      msg = "リセットしました。";
+    }, true);
   }
 };
+window.addEventListener("storage", (e) => {
+  if (e.key === key || e.key === null) syncState();
+});
+window.addEventListener("pageshow", () => syncState());
 window.addEventListener("keydown", (e) => {
   if (flight && e.code === "Space") {
     e.preventDefault();

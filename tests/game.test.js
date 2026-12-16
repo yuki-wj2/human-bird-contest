@@ -48,16 +48,18 @@ test("protein and nutrition affect overnight growth; fatigue limits repeated tra
   assert.ok(!run("can('bench')"));
   run("s.hunger=0;start('sleep');finish()");
   assert.ok(
-    run("s.chest===8&&s.energy===100&&s.fatigue.chest===0&&total()===0"),
+    run("s.chest===8&&s.energy===70&&s.fatigue.chest===0&&total()===0"),
   );
 });
 test("cash shortage is recoverable and event and job limits reset", () => {
   let run = game();
   run(
-    "s.money=0;s.hunger=0;start('work');finish();start('work');finish();start('meal');finish();start('event');finish()",
+    "s.money=0;s.hunger=0;start('work');finish();start('meal');finish();start('work');finish();start('event');finish()",
   );
-  assert.ok(run("!can('work')&&!can('event')&&s.money===2300"));
+  assert.ok(run("!can('work')&&!can('event')&&s.money===1400"));
   run("start('sleep');finish()");
+  assert.ok(run("s.worked===0&&s.eventDay!==s.day&&!can('work')"));
+  run("start('meal');finish()");
   assert.ok(run("can('work')&&can('event')"));
 });
 for (let type of ["skinny", "heavy"])
