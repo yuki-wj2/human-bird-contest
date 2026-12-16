@@ -255,21 +255,13 @@ function athlete(k, p, t) {
     waist = 14 + bulk * 1.45 + s.legs * 0.04,
     arm = 5 + s.chest * 0.063 + s.back * 0.02 + bulk * 0.32,
     leg = 8 + s.legs * 0.09 + bulk * 0.48;
+  if (k === "run" || k === "event") return race(k, t, arm, leg, bulk);
   let squat = k === "squat",
     pull = k === "pull",
-    run = k === "run" || k === "event",
     bed = k === "sleep",
     bench = k === "bench";
   let X = 320 + (k === "work" ? Math.sin(t * 3) * 46 : 0),
-    Y =
-      200 +
-      (squat
-        ? p * 52
-        : pull
-          ? -p * 50
-          : run
-            ? -Math.abs(Math.sin(t * 7)) * 7
-            : 0);
+    Y = 200 + (squat ? p * 52 : pull ? -p * 50 : 0);
   ellipse(X, 318, 80, 9, "#081b2a66");
   if (bench || bed) {
     rect(191, 232, bed ? 273 : 176, 17, bed ? "#bed6df" : ink);
@@ -304,26 +296,10 @@ function athlete(k, p, t) {
     for (let x of [216, 424]) rect(x, 42, 8, 273, ink);
     line([204, 44], [436, 44], 7, ink);
   }
-  if (run) {
-    rect(196, 313, 248, 13, ink);
-    for (let i = 0; i < 8; i++)
-      rect(
-        200 + ((((i * 30 - t * 140) % 240) + 240) % 240),
-        315,
-        13,
-        3,
-        "#81969d",
-      );
-  }
   for (let d of [-1, 1]) {
     let a = [X + d * waist * 0.52, Y],
       b = [X + d * (squat ? 42 : 20), 308 - (pull ? 22 + p * 50 : 0)];
-    if (run) {
-      let phase = t * 7 + (d * Math.PI) / 2;
-      b = [X + Math.sin(phase) * 48, 307 - Math.max(0, Math.cos(phase)) * 49];
-    }
-    if (pull) b = [X + d * 4, Y + 93];
-    let knee = pull ? [X + d * 15, Y + 51] : joint(a, b, 55, run ? -1 : -d);
+    let knee = pull ? [X + d * 15, Y + 51] : joint(a, b, 55, -d);
     if (squat) knee[0] = X + d * (34 + 9 * p);
     limb(knee, b, leg * 0.78, 5);
     limb(a, knee, leg, leg * 0.62);
@@ -334,11 +310,11 @@ function athlete(k, p, t) {
       leg,
       ink,
     );
-    shoe(...b, run ? 1 : d);
+    shoe(...b, d);
   }
   let y =
       Y - 80 + (squat ? p * 9 : 0) + (k === "idle" ? Math.sin(t * 2) * 1.4 : 0),
-    x = X + (run ? 12 : 0);
+    x = X;
   limb([x, y - 19], [x, y + 2], 8, 9);
   let r = shoulder,
     w = waist;
@@ -374,16 +350,12 @@ function athlete(k, p, t) {
       "#e3faf0",
     );
   });
-  head(x, y - 30, run);
+  head(x, y - 30);
   for (let d of [-1, 1]) {
     let a = [x + d * r, y + 4],
       b = [x + d * (Math.max(w, r) + 6), y + 76];
     if (pull) b = [320 + d * 53, 44];
     if (squat) b = [x + d * 56, y + 3];
-    if (run) {
-      let swing = d * Math.cos(t * 7);
-      b = [x + 34 * swing + d * 13, y + 30 - 23 * swing];
-    }
     if (k === "work") b = [x + d * 34, y + 54];
     if ((k === "meal" || k === "protein") && d === 1)
       b = [x + 27 - 21 * p, y + 35 - p * 55];
@@ -631,4 +603,106 @@ function draw() {
   rect(486, 29, 140, 32, "#153643dd");
   label("体力 " + s.energy + "   満腹 " + s.hunger, 496, 50, 14);
   if (task) rect(0, 354, 640 * q, 6, "#ffcb65");
+}
+// Foot positions relative to the hip. During stance the foot travels
+// backwards at the speed of the belt. Swing uses a lifted recovery arc.
+function race(k, t, arm, leg, bulk) {
+  const run = k === "run",
+    push = !run && t < task.a[3] / 2;
+  const rate = run ? 1.45 : push ? 1.08 : 0.92;
+  const phase = (t * rate) % 1,
+    stance = run ? 0.36 : 0.5,
+    reach = run ? 37 : push ? 29 : 27;
+  const x = push ? 251 : 320,
+    y =
+      (push ? 218 : run ? 211 : 206) +
+      Math.cos((phase - stance / 2) * 4 * Math.PI) * (run ? 5 : 2);
+  const shoulder = [x + (push ? 59 : run ? 14 : 5), y - (push ? 48 : 76)];
+  const speed = (2 * reach * rate) / stance;
+  rect(140, 313, 360, 17, run ? ink : "#286959");
+  for (let i = 0; i < 9; i++)
+    rect(140 + ((i * 40 + 4000 - t * speed) % 360), 317, 13, 3, "#e0ddd0");
+  ellipse(x, 314, 78, 6, "#10273066");
+  if (run) {
+    line([464, 311], [453, 159], 8, ink);
+    line([453, 189], [409, 189], 7, ink);
+    line([433, 143], [463, 163], 10, ink);
+  } else {
+    rect(200, 27, 240, 34, ink);
+    label(
+      push ? "01 / 02     そり押し" : "02 / 02     ウェイト運び",
+      219,
+      50,
+      17,
+    );
+    if (push) {
+      rect(394, 302, 145, 11, ink);
+      for (let i = 0; i < 5; i++)
+        rect(426, 289 - i * 12, 84, 10, i % 2 ? ink : "#dd8042");
+      for (let u of [377, 391]) line([u, 134], [u + 28, 304], 7, ink);
+    }
+  }
+  function side(far) {
+    const u = (phase + (far ? 0.5 : 0)) % 1,
+      v = Math.max(0, (u - stance) / (1 - stance));
+    const arc = Math.sin(Math.PI * v);
+    let foot = [
+      x +
+        reach *
+          (v
+            ? -Math.cos(Math.PI * v) - 0.66 * Math.sin(2 * Math.PI * v)
+            : 1 - (2 * u) / stance),
+      307 -
+        arc * (run ? 51 : push ? 25 : 16) * (1 + 0.36 * Math.cos(Math.PI * v)),
+    ];
+    let hip = [x, y],
+      knee = joint(hip, foot, 54, -1);
+    limb(knee, foot, leg * 0.78, 5);
+    limb(hip, knee, leg, leg * 0.65);
+    limb(hip, [(x + knee[0]) / 2, (y + knee[1]) / 2], leg + 2, leg, ink);
+    local(...foot, () => shoe(0, 0, 1), 1, arc * (run ? 0.72 : 0.26));
+  }
+  function arms(far) {
+    let a = shoulder,
+      angle =
+        (far ? 1 : -1) * Math.cos(2 * Math.PI * (phase + 0.06)) * 0.75 - 0.12;
+    let el, b;
+    if (run) {
+      el = [a[0] + 36 * Math.sin(angle), a[1] + 36 * Math.cos(angle)];
+      b = [
+        el[0] + 34 * Math.cos(angle + 0.25),
+        el[1] - 34 * Math.sin(angle + 0.25),
+      ];
+    } else if (push) {
+      b = [(far ? 377 : 391) + 8, 183];
+      el = joint(a, b, 37, 1);
+    } else {
+      b = [
+        x +
+          (far ? 17 : -12) +
+          Math.sin(t * rate * 2 * Math.PI) * (far ? 4 : -4),
+        a[1] + 71,
+      ];
+      el = joint(a, b, 37, 1);
+      line([b[0] - 12, b[1] + 21], [b[0] - 8, b[1]], 5, ink);
+      line([b[0] + 12, b[1] + 21], [b[0] + 8, b[1]], 5, ink);
+      line([b[0] - 8, b[1]], [b[0] + 8, b[1]], 4, ink);
+      ellipse(b[0], b[1] + 30, 19, 17, ink);
+      ellipse(b[0], b[1] + 28, 12, 10, "#385667");
+    }
+    limb(a, el, arm, arm * 0.7);
+    limb(el, b, arm * 0.8, 4);
+    ellipse(...b, 5, 6, skin);
+  }
+  g.save();
+  g.globalAlpha = 0.92;
+  side(true);
+  arms(true);
+  g.restore();
+  limb([x, y], shoulder, 15 + bulk * 0.78, 16 + s.back * 0.055, ink);
+  line([x - 6, y - 9], [shoulder[0] - 6, shoulder[1] + 8], 3, "#58c2af");
+  limb(shoulder, [shoulder[0] + 6, shoulder[1] - 17], 8, 7);
+  head(shoulder[0] + 9, shoulder[1] - 28, true);
+  side(false);
+  arms(false);
 }

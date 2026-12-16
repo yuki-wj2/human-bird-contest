@@ -241,3 +241,29 @@ footer {
     font-size: 12px;
   }
 }
+.ability {
+  margin-top: 16px;
+}
+.ability b {
+  color: #106753;
+  font-size: 17px;
+}
+.ability .track {
+  height: 10px;
+}
+.forecast {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 13px;
+  margin-top: 5px;
+  color: #526970;
+}
+.forecast span:first-child {
+  color: #116052;
+  font-weight: 600;
+}
+.tired {
+  color: #ab4219;
+  font-weight: 700;
+}

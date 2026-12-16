@@ -14,7 +14,12 @@ with sync_playwright() as pw:
     page.goto(f'http://127.0.0.1:{server.server_port}/')
     page.wait_for_timeout(300)
     assert not errors, errors
-    page.screenshot(path='/tmp/mobile.png')
+    assert page.locator('.ability').count()==4
+    page.evaluate("s.pending.chest=4; s.fatigue.chest=68; render()")
+    chest=page.locator('.ability').first.inner_text()
+    assert 'Lv.5 / 100' in chest and '睡眠後 Lv.9' in chest and '疲労 68%' in chest
+    page.screenshot(path='/tmp/mobile.png',full_page=True)
+    page.reload()
     for width in [320,390,1024]:
         page.set_viewport_size({'width':width,'height':850})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -43,6 +48,13 @@ with sync_playwright() as pw:
         task=flight=null;tab=0
         if(cfg[k]){start(k);task.t=task.a[3]*(k==='upgrade'?.9:k==='meal'?.12:k==='bench'||k==='squat'?1/(2*task.n):.5)}
         if(i>12)fly(i-13)
+        draw()
+        ctx.drawImage(c,i%3*320,Math.floor(i/3)*180,320,180)
+      }
+      for(let i=0;i<9;i++){
+        s=fresh();migrate();s.type='skinny';task=flight=null
+        start(i<3?'run':'event')
+        task.t=(i>=6?8:0)+i%3*.15
         draw()
         ctx.drawImage(c,i%3*320,Math.floor(i/3)*180,320,180)
       }

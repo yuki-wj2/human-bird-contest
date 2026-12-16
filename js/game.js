@@ -189,17 +189,37 @@ function render() {
     meter("体力", s.energy) +
     meter("満腹度", s.hunger) +
     row("プロテイン", s.protein + " / 3") +
-    '<hr><h2>身体能力</h2><div class="sub">初期体型　' +
+    '<hr><h2>筋力・持久力レベル</h2><div class="sub">初期体型　' +
     (s.type === "heavy" ? "肥満型" : "ガリガリ型") +
-    " ・ 黄は睡眠時の成長予測</div>" +
+    " ・ 上限 Lv.100</div>" +
     Object.keys(parts)
-      .map((p) =>
-        meter(
-          parts[p] + "　<small>疲労 " + s.fatigue[p] + "%</small>",
-          s[p],
-          growth(p),
-        ),
-      )
+      .map((p) => {
+        const gain = growth(p),
+          level = s[p],
+          fatigue = s.fatigue[p];
+        return (
+          '<section class="ability">' +
+          row(parts[p], "Lv." + level + " / 100") +
+          '<div class="track"><i style="width:' +
+          level +
+          '%"></i><em style="width:' +
+          gain +
+          '%"></em></div>' +
+          '<div class="forecast"><span>' +
+          (level === 100
+            ? "最高レベル"
+            : gain
+              ? "睡眠後 Lv." + (level + gain) + "（＋" + gain + "）"
+              : "睡眠後 変化なし") +
+          '</span><span class="' +
+          (fatigue >= 60 ? "tired" : "") +
+          '">疲労 ' +
+          fatigue +
+          "%" +
+          (fatigue >= 60 ? "・休養" : "") +
+          "</span></div></section>"
+        );
+      })
       .join("") +
     "<hr>" +
     row("翼 Lv." + s.wing, wingNames[s.wing]) +
@@ -281,14 +301,23 @@ function render() {
         event: "体力−40・1日1回",
         upgrade: wingNames[s.wing + 1],
       };
-      btn(
+      const action = btn(
         label + (part ? " ×" + reps(k) : ""),
         () => start(k),
         !can(k),
         (cost(k) && !(k === "upgrade" && s.wing === 4)
           ? yen(cost(k)) + " ・ "
-          : "") + (reason(k) || info[k] || parts[part] + " 体力−" + energy),
+          : "") + (reason(k) || info[k] || "体力−" + energy),
       );
+      if (part) {
+        const level = document.createElement("span");
+        level.textContent =
+          parts[part] +
+          " Lv." +
+          s[part] +
+          (growth(part) ? " → " + (s[part] + growth(part)) + "（睡眠後）" : "");
+        action.append(level);
+      }
     }
   if (tab === 3) {
     $("message").textContent =
@@ -458,7 +487,11 @@ function tick(now) {
     task.t += dt;
     let q = Math.min(1, task.t / task.a[3]);
     $("message").textContent =
-      task.a[0] +
+      (task.k === "event"
+        ? q < 0.5
+          ? "そり押し"
+          : "ウェイト運び"
+        : task.a[0]) +
       " " +
       (task.a[4]
         ? Math.floor(q * task.n) + "/" + task.n + "回"
