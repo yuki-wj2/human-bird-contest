@@ -1,86 +1,566 @@
-'use strict';
-const $=id=>document.getElementById(id),c=$('scene'),g=c.getContext('2d'),key='human-bird-v4';
-const fresh=()=>({type:Math.random()<.5?'skinny':'heavy',fatigue:{chest:0,back:0,legs:0,cardio:0},fat:0,day:1,money:3000,income:3000,expense:0,chest:5,back:5,legs:7,cardio:5,energy:100,hunger:85,protein:0,wing:1,worked:0,glide:0,lift:0,air:0,prizes:[0,0],ledger:[[1,'初期資金',3000,3000]]});
-let s=fresh();try{const x=JSON.parse(localStorage.getItem(key));if(x&&Array.isArray(x.ledger))s={...s,...x}}catch{}if(!s.fatigue)s.fatigue={chest:0,back:0,legs:0,cardio:0};let tab=0,task=null,flight=null,held=false,msg='身体を鍛えて空を目指そう！';
-const save=()=>{try{localStorage.setItem(key,JSON.stringify(s))}catch{}};const cap=x=>Math.max(0,Math.min(100,x));const yen=x=>x.toLocaleString('ja-JP')+'円';const cash=(n,label)=>{s.money+=n;if(n>0)s.income+=n;else s.expense-=n;s.ledger.unshift([s.day,label,n,s.money])};const power=()=> (1.1+s.chest*.099+s.back*.027)*[0,1,1.13,1.29,1.45][s.wing]*73/(73+Math.max(0,s.chest+s.back+s.legs-60)*.115);
-const wingNames=['','手作りフェザー','軽量フレーム','カーボン翼','ICARUS PRO'];
-const cfg={upgrade:['翼の改良',0,0,7],bench:['ベンチプレス',200,20,15,'chest',8],pull:['懸垂',150,18,15,'back',7],squat:['スクワット',200,22,15,'legs',8],run:['ランニング',150,18,10,'cardio',7],protein:['プロテイン',150,0,4],meal:['食事',300,0,9],sleep:['睡眠',0,0,6],work:['アルバイト',0,15,7],event:['HYROX風大会',500,40,14]};
-function recover(n){for(const part of Object.keys(s.fatigue))s.fatigue[part]=cap((Number(s.fatigue[part])||0)-n)}
-function reps(k){let part=cfg[k][4];return part?Math.max(1,Math.min(10,Math.floor(3+s[part]/9-s.fatigue[part]/15))):10}
-function can(k){let a=cfg[k];return s.money>=a[1]&&s.energy>=a[2]&&(!a[4]||s.hunger>=15&&s[a[4]]<100&&s.fatigue[a[4]]<60)&&(k!=='work'||s.worked<2)&&(k!=='protein'||s.protein<3)}
-function btn(label,fn,disabled=false){let b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=fn;$('actions').append(b);return b}
-function render(){ $('status').innerHTML='DAY '+s.day+'　所持金 <b>'+yen(s.money)+'</b><br><span class="gain">収入 '+yen(s.income)+'</span> ／ <span class="loss">支出 '+yen(s.expense)+'</span><br>胸筋 '+s.chest+'　背中 '+s.back+'　脚 '+s.legs+'　持久力 '+s.cardio+'<br>体力 '+s.energy+'　満腹度 '+s.hunger+'　翼 Lv.'+s.wing+' '+wingNames[s.wing]+'　プロテイン '+s.protein;let panel=document.createElement('div');panel.textContent='初期体型：'+(s.type==='heavy'?'肥満型':'ガリガリ型');for(let [part,label] of Object.entries({chest:'胸',back:'背中',legs:'脚',cardio:'持久力'})){let row=document.createElement('div');row.textContent=label+' 最大筋力 '+s[part]+' / 回復度 '+(100-s.fatigue[part])+'% ';let meter=document.createElement('progress');meter.max=100;meter.value=s[part];meter.style.width='28%';row.append(meter);let fatigue=document.createElement('progress');fatigue.max=100;fatigue.value=100-s.fatigue[part];fatigue.style.cssText='width:28%;accent-color:#58b995';row.append(fatigue);panel.append(row)}$('status').append(panel);$('message').textContent=msg;$('tabs').replaceChildren();$('actions').replaceChildren();if(task){btn('中止',()=>{task=null;msg='中止しました（費用返却なし）';render()});return}if(flight){let b=btn('長押しで羽ばたく／滑空',()=>{});b.className='flight-control';b.oncontextmenu=e=>e.preventDefault();b.onpointerdown=e=>{e.preventDefault();held=true;b.setPointerCapture(e.pointerId)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>held=false;let toggle=btn(held?'羽ばたき停止':'タップで連続羽ばたき',()=>{held=!held;toggle.textContent=held?'羽ばたき停止':'タップで連続羽ばたき'});toggle.className='flight-control';toggle.oncontextmenu=e=>e.preventDefault();btn('終了',end);return}['筋トレ','生活','大会・翼','飛行','収支'].forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onclick=()=>{tab=i;render()};$('tabs').append(b)});let groups=[['bench','pull','squat','run'],['protein','meal','sleep','work'],['event']];if(tab<3)groups[tab].forEach(k=>btn(cfg[k][0]+(k==='sleep'?' 全回復':k==='meal'?' 回復+25':k==='protein'?' 回復+10':'')+(cfg[k][4]?' '+reps(k)+'/10回':'')+' '+(k==='work'?'+1200円':cfg[k][1]?'-'+yen(cfg[k][1]):'無料'),()=>start(k),!can(k)));if(tab===2)btn(s.wing>=4?'最高性能の翼を装備中':'翼の改良 → '+wingNames[s.wing+1]+' '+yen(s.wing*1000),()=>{cash(-s.wing*1000,'翼改良');task={k:'upgrade',a:cfg.upgrade,t:0,n:0};save();render()},s.wing>=4||s.money<s.wing*1000);if(tab===3){$('message').textContent='滑空記録 '+s.glide.toFixed(1)+'m ／ 自力離陸 '+s.lift.toFixed(1)+'m・'+s.air.toFixed(1)+'秒 ／ 離陸出力 '+Math.round(power()/9.8*100)+'%';btn('滑空部門',()=>fly(0),s.energy<10);btn('自力羽ばたき部門',()=>fly(1),s.energy<15)}if(tab===4)s.ledger.forEach(([d,l,n,b])=>{let e=document.createElement('div');e.className='entry';e.textContent='DAY '+d+' '+l+' '+(n>0?'+':'')+yen(n)+' ／ 残高 '+yen(b);$('actions').append(e)})}
-function start(k){if(!can(k))return;let a=cfg[k];if(a[1])cash(-a[1],a[0]);s.energy-=a[2];let n=reps(k);task={k,a:a[4]?[a[0],a[1],a[2],a[3]*n/10,a[4],a[5]]:a,t:0,n};save();render()}
-function finish(){let {k,a,n}=task;if(k==='upgrade')s.wing=Math.min(4,s.wing+1);if(a[4]){s.fatigue[a[4]]=cap(s.fatigue[a[4]]+35+n*3);s[a[4]]=cap(s[a[4]]+Math.max(1,Math.round(a[5]*n/10))+(s.protein?2:0));if(k==='run'||k==='squat')s.fat=cap(s.fat+2);if(s.protein)s.protein--;s.hunger=cap(s.hunger-9)}if(k==='protein'){s.protein++;s.hunger=cap(s.hunger+5);recover(10)}if(k==='meal'){s.hunger=cap(s.hunger+45);s.energy=cap(s.energy+25);recover(25)}if(k==='sleep'){s.day++;recover(100);s.energy=100;s.hunger=cap(s.hunger-15);s.worked=0}if(k==='work'){cash(1200,'給与');s.worked++;s.hunger=cap(s.hunger-8)}if(k==='event'){let score=s.back+s.legs+s.cardio;cash(score>=220?3000:score>=150?1800:700,'大会賞金');s.back=cap(s.back+4);s.legs=cap(s.legs+5);s.cardio=cap(s.cardio+7)}msg=a[0]+' 完了！'+(k==='upgrade'?' '+wingNames[s.wing]+' が完成！':'')+(k==='sleep'?' 全部位の回復度100%・体力100':k==='meal'?' 回復度+25・体力+25':k==='protein'?' 回復度+10':a[4]?' 最大筋力アップ・筋疲労増加':'');task=null;save();render()}
-function fly(k){s.energy-=k?15:10;flight={k,h:k?0:5,v:0,z:0,t:0,peak:k?0:5,air:0,st:100};save();render()}
-function end(){if(!flight)return;let f=flight,v=f.k?f.peak:f.z,levels=f.k?[1,3,5,10]:[20,50,100,200],n=levels.filter(x=>v>=x).length;for(let i=s.prizes[f.k];i<n;i++)cash([500,1000,2000,4000][i],'飛行記録賞金');s.prizes[f.k]=Math.max(n,s.prizes[f.k]);if(f.k){s.lift=Math.max(s.lift,v);s.air=Math.max(s.air,f.air)}else s.glide=Math.max(s.glide,v);flight=null;held=false;msg='競技終了：'+v.toFixed(1)+'m';save();render()}
-// Lightweight perspective-projected character and equipment.
-function thought(){if(s.hunger<25)return 'お腹すいた…ご飯を食べよう。';if(s.energy<30)return '疲れたなぁ。そろそろ寝たい。';if(s.hunger<50)return '何か食べておこうかな。';if(s.fatigue.chest>=60&&s.fatigue.back>=60)return '上半身が疲れた…休もう。';if(s.money<300)return s.worked<2?'お金が足りない。バイトしよう！':'今日はもう働けない。寝ようかな。';if(s.energy<55)return '少し休んだ方がよさそうだ。';if(power()>9.8&&s.energy>=15)return '今なら自力で飛べそうだ！';if(s.protein===0&&s.money>=350)return '筋トレ前にプロテインを飲もうかな。';if(s.fatigue.chest>=60)return '胸は休ませて、背中か脚を鍛えよう。';if(s.back+15<s.chest&&s.fatigue.back<60)return '背中も鍛えないとな。懸垂しよう！';if(s.legs+20<s.chest&&s.fatigue.legs<60)return '脚も鍛えようかな。';if(s.cardio+20<s.chest&&s.fatigue.cardio<60)return '持久力も必要だ。走ろう！';return 'よし、筋トレしよう！'}
-function bubble(){if(task||flight)return;let text=thought();g.save();g.font='14px system-ui,sans-serif';let w=Math.min(610,g.measureText(text).width+26),x=(640-w)/2,y=43;g.fillStyle='#ffffffed';g.beginPath();g.roundRect(x,y,w,30,10);g.fill();g.beginPath();g.moveTo(310,y+29);g.lineTo(320,y+40);g.lineTo(330,y+29);g.fill();g.fillStyle='#253642';g.textAlign='center';g.fillText(text,320,y+20);g.restore()}
-function draw(){
-const k=task?.k||'idle',t=task?.t||performance.now()/1000,f=flight,p=task?(1-Math.cos(t/task.a[3]*Math.PI*2*(task.a[4]?task.n:k==='meal'?4:1)))/2:0;
-const W=640,H=360;g.clearRect(0,0,W,H);
-function poly(a,col){g.fillStyle=col;g.beginPath();a.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()}
-function grad(x,y,X,Y,a,b){let q=g.createLinearGradient(x,y,X,Y);q.addColorStop(0,a);q.addColorStop(1,b);return q}
-function ellipse(x,y,rx,ry,col){g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill()}
-function line(a,b,w,col){g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()}
-let horizon=142;
-if(f){
-g.fillStyle=grad(0,0,0,horizon,'#468ab8','#e1eef0');g.fillRect(0,0,W,H);
-for(let i=0;i<7;i++){let x=((i*137-f.z*.4)%780+780)%780-70;for(let j=0;j<4;j++)ellipse(x+j*20,42+i%3*22,35,9+j%2*4,'#ffffff66')}
-poly([[0,142],[0,118],[65,94],[118,125],[190,87],[260,127],[350,99],[420,130],[510,90],[640,119],[640,142]],'#829eaa');
-poly([[0,142],[0,133],[100,115],[200,137],[320,121],[450,135],[560,111],[640,130],[640,142]],'#526f70');
-g.fillStyle=grad(0,horizon,0,H,f.k?'#91a67b':'#83b9c6',f.k?'#506d43':'#175d80');g.fillRect(0,horizon,W,H-horizon);
-for(let i=0;i<100;i++){let z=((i*.618033+f.z*.014+f.t*.013)%1),y=horizon+z*z*218,x=((i*173.31+Math.sin(i)*42-f.z*z*4)%720+720)%720-40;line([x,y],[x+5+z*65,y],.5+z*1.8,f.k?'#c4cba34d':i%3?'#d5f1ef66':'#124e7066')}
-if(!f.k){let x=95-f.z*8,y=245+Math.min(80,f.z*1.2);poly([[x-100,y],[x+65,y],[x+110,y-33],[x-50,y-33]],'#a99576');poly([[x-100,y],[x+65,y],[x+65,y+12],[x-100,y+12]],'#625344');for(let i=0;i<8;i++)line([x-95+i*20,y],[x-45+i*20,y-33],1,'#76634d');for(let i of [-65,45]){line([x+i,y+10],[x+i,y+92],9,'#6a6b67');line([x+i,y+90],[x+i+15,y+100],4,'#d3ebed55')}line([x-95,y-5],[x-95,y-45],4,'#bcc7ca');line([x-95,y-45],[x+60,y-45],4,'#bcc7ca')}
-}else{
-g.fillStyle=grad(0,0,0,250,'#283945','#84939b');g.fillRect(0,0,W,H);
-for(let i=0;i<3;i++){let x=30+i*205;g.fillStyle='#172a36';g.fillRect(x,22,180,130);g.fillStyle=grad(x,22,x+180,152,'#a4c9d8','#e1e7e2');g.fillRect(x+5,27,170,120);line([x+90,27],[x+90,147],5,'#394c58');line([x+5,88],[x+175,88],5,'#394c58')}
-g.fillStyle=grad(0,190,0,H,'#52616a','#222e37');g.fillRect(0,190,W,170);for(let i=-7;i<=7;i++)line([320+i*32,190],[320+i*125,360],1,'#b5c1c32a');for(let y of [200,218,244,280,330])line([0,y],[640,y],1,'#b5c1c32a');
-for(let i=0;i<2;i++){let x=55+i*480;line([x,180],[x,255],5,'#18252d');line([x-30,190],[x+45,190],5,'#18252d');line([x-30,225],[x+45,225],5,'#18252d');for(let j=0;j<4;j++)for(let y of [185,220]){line([x-25+j*20,y],[x-13+j*20,y],4,'#a5b1b7');ellipse(x-25+j*20,y,5,8,'#25323c');ellipse(x-13+j*20,y,5,8,'#25323c')}}
+"use strict";
+const $ = (id) => document.getElementById(id),
+  c = $("scene"),
+  g = c.getContext("2d"),
+  key = "human-bird-v4";
+const fresh = () => ({
+  type: Math.random() < 0.5 ? "skinny" : "heavy",
+  fatigue: { chest: 0, back: 0, legs: 0, cardio: 0 },
+  fat: 0,
+  day: 1,
+  money: 3000,
+  income: 3000,
+  expense: 0,
+  chest: 5,
+  back: 5,
+  legs: 7,
+  cardio: 5,
+  energy: 100,
+  hunger: 85,
+  protein: 0,
+  wing: 1,
+  worked: 0,
+  glide: 0,
+  lift: 0,
+  air: 0,
+  prizes: [0, 0],
+  ledger: [[1, "初期資金", 3000, 3000]],
+});
+let s = fresh();
+try {
+  const x = JSON.parse(localStorage.getItem(key));
+  if (x && Array.isArray(x.ledger)) s = { ...s, ...x };
+} catch {}
+let tab = 0,
+  task = null,
+  flight = null,
+  held = false,
+  msg = "身体を鍛えて空を目指そう！";
+const save = () => {
+  try {
+    localStorage.setItem(key, JSON.stringify(s));
+  } catch {
+    $("storage").textContent =
+      "保存できません。ブラウザの設定を確認してください";
+  }
+};
+const cap = (x) => Math.max(0, Math.min(100, x));
+const yen = (x) => x.toLocaleString("ja-JP") + "円";
+const cash = (n, label) => {
+  s.money += n;
+  if (n > 0) s.income += n;
+  else s.expense -= n;
+  s.ledger.unshift([s.day, label, n, s.money]);
+};
+const power = () =>
+  (((1.1 + s.chest * 0.099 + s.back * 0.027) *
+    [0, 1, 1.13, 1.29, 1.45][s.wing] *
+    73) /
+    (73 + Math.max(0, s.chest + s.back + s.legs - 60) * 0.115)) *
+  (1 - (s.fatigue.chest + s.fatigue.back) * 0.0015) *
+  (s.hunger < 20 ? 0.85 : 1);
+const wingNames = [
+  "",
+  "手作りフェザー",
+  "軽量フレーム",
+  "カーボン翼",
+  "ICARUS PRO",
+];
+const cfg = {
+  upgrade: ["翼の改良", 0, 0, 7],
+  bench: ["ベンチプレス", 200, 20, 15, "chest", 8],
+  pull: ["懸垂", 150, 18, 15, "back", 7],
+  squat: ["スクワット", 200, 22, 15, "legs", 8],
+  run: ["ランニング", 150, 18, 10, "cardio", 7],
+  protein: ["プロテイン", 150, 0, 4],
+  meal: ["食事", 300, 0, 9],
+  sleep: ["睡眠", 0, 0, 6],
+  work: ["アルバイト", 0, 15, 7],
+  event: ["HYROX風大会", 500, 40, 14],
+};
+function recover(n) {
+  for (const part of Object.keys(s.fatigue))
+    s.fatigue[part] = cap((Number(s.fatigue[part]) || 0) - n);
 }
-if(k==='upgrade'||(!task&&!f&&tab===2)){let u=k==='upgrade'?Math.min(1,task.t/task.a[3]):1,lv=k==='upgrade'?Math.min(4,s.wing+(u>.65?1:0)):s.wing;let colors=['','#e7d5b5','#c5dce8','#455763','#e8c478'];poly([[95,237],[545,237],[580,260],[60,260]],'#a88b67');line([95,260],[95,335],12,'#594a3d');line([545,260],[545,335],12,'#594a3d');for(let d of [-1,1]){let span=(100+lv*24)*(k==='upgrade'?.45+.55*u:1);g.save();g.translate(320,190);g.rotate(d*(k==='upgrade'?(1-u)*.55:0));poly([[0,0],[d*span*.65,-36],[d*span,-20],[d*span*.7,35],[d*30,43]],colors[lv]);for(let i=0;i<12;i++){let v=i/11,x=d*(22+v*(span-22));g.save();g.translate(x,-18+v*4);g.rotate(d*(-.3-v*.5));ellipse(0,25,5+lv,23+v*15,grad(0,0,0,48,colors[lv],lv===3?'#15212a':'#8f8774'));line([0,0],[0,42],1,'#ffffff55');g.restore()}line([0,0],[d*span,-20],3+lv,'#57616a');g.restore()}if(k==='upgrade'&&u<.8){let x=320+Math.sin(t*8)*100,y=205+Math.cos(t*12)*12;line([x,y-45],[x,y],7,'#6d4a32');line([x-12,y-45],[x+12,y-45],12,'#bcc7ce');for(let i=0;i<6;i++){let a=t*13+i;line([x,y],[x+Math.cos(a)*18,y+Math.sin(a)*18],2,'#ffe39a')}}g.fillStyle='#eaf1f5';g.font='bold 19px system-ui';g.textAlign='center';g.fillText('Lv.'+lv+' '+wingNames[lv],320,65);g.font='14px system-ui';g.fillText(k==='upgrade'?(u<.35?'素材を加工中…':u<.7?'フレームを組み立て中…':'翼を展開！'):'現在の翼',320,90);g.textAlign='start';return;}let X=320,Y=f?270-Math.min(105,f.h*11):292,scale=f?.85:1.08;
-if(k==='squat')Y+=p*38;if(k==='pull')Y-=p*42;if(k==='meal')Y+=22;if(k==='work')X+=Math.sin(t*3)*45;
-ellipse(X,310,65,10,'#15262d40');
-if(k==='bench'||k==='sleep'){let bed=k==='sleep';poly([[180,230],[435,230],[470,250],[215,250]],bed?'#d8e3e8':'#202a32');poly([[215,250],[470,250],[470,263],[215,263]],bed?'#a1b4bf':'#111c24');for(let x of [225,445])line([x,260],[x,310],9,'#374752');if(bed)ellipse(205,233,30,10,'#f1f3ef')}
-if(k==='pull'||k==='squat'||k==='bench'){for(let x of [215,425]){line([x,80],[x,305],8,'#263640');line([x,80],[x,305],2,'#a8b8be');for(let y=95;y<250;y+=15)ellipse(x,y,2,2,'#101c24')}line([215,80],[425,80],7,'#455762')}
-if(k==='run'||k==='event'){poly([[215,287],[385,287],[440,315],[260,315]],'#17242d');line([260,315],[440,315],7,'#697b85');line([410,299],[410,168],8,'#34434c');poly([[390,156],[455,156],[445,180],[380,180]],'#1d2d37');g.fillStyle='#69c8b9';g.fillRect(400,160,35,9)}
-g.save();g.translate(X,Y);g.scale(scale,scale);
-if(k==='bench'){
-g.restore();g.save();g.translate(0,0);
-let bulk=s.type==='heavy'?Math.max(0,14-s.fat*.18):0,pec=1.5+Math.pow(s.chest/100,1.7)*25,arm=2+Math.pow(s.chest/100,1.7)*14;
-function seg(a,b,w){let q=g.createLinearGradient(a[0],a[1]-w,b[0],b[1]+w);q.addColorStop(0,'#f1c29e');q.addColorStop(.5,'#bf825e');q.addColorStop(1,'#714b39');line(a,b,w*2,q)}
-ellipse(255,216,21,17,'#c58a65');ellipse(245,205,14,8,'#342b29');ellipse(267,211,3,2,'#302c2b');
-seg([275,222],[355,225],3.5+Math.pow(s.back/100,1.6)*15+bulk*.6);ellipse(292,209,24,pec,grad(280,195,300,230,'#efbd99','#925c43'));ellipse(340,218,24,5+bulk+s.back*.04,grad(320,200,350,240,'#e4ad84','#966247'));
-line([350,227],[400,245],25,'#263c51');seg([400,245],[410,297],3+Math.pow(s.legs/100,1.6)*15);line([408,299],[432,299],11,'#e0e7e9');
-let hand=[292,125+p*65],el=[326+p*12,170+p*43];seg([292,218],el,arm);seg(el,hand,arm*.75);ellipse(hand[0],hand[1],7,7,'#d9a27c');line([hand[0]-17,hand[1]],[hand[0]+17,hand[1]],5,'#cbd4d8');ellipse(hand[0],hand[1],19,19,'#202b34');ellipse(hand[0],hand[1],14,14,'#43515b');ellipse(hand[0],hand[1],4,4,'#c0cbd0');g.restore();return;
+function reps(k) {
+  let part = cfg[k][4];
+  return part
+    ? Math.max(
+        1,
+        Math.min(10, Math.floor(3 + s[part] / 9 - s.fatigue[part] / 15)),
+      )
+    : 10;
 }
-if(k==='bench'||k==='sleep'){g.translate(76,-53);g.rotate(-Math.PI/2);g.translate(0,15)}
-if(f&&!f.k)g.rotate(.12);
-const skin='#c58a65',light='#f3c4a0',dark='#754b38';
-function muscle(a,b,w,shade=skin){let dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);g.save();g.translate((a[0]+b[0])/2,(a[1]+b[1])/2);g.rotate(Math.atan2(dy,dx)-Math.PI/2);let q=g.createRadialGradient(-w*.25,-len*.15,1,0,0,Math.max(w,len*.65));q.addColorStop(0,light);q.addColorStop(.48,shade);q.addColorStop(1,dark);ellipse(0,0,w,len*.65,q);g.restore()}
-function body(x,y,rx,ry,col=skin){let q=g.createRadialGradient(x-rx*.35,y-ry*.3,1,x,y,Math.max(rx,ry));q.addColorStop(0,light);q.addColorStop(.52,col);q.addColorStop(1,dark);ellipse(x,y,rx,ry,q)}
-let bulk=s.type==='heavy'?Math.max(0,14-s.fat*.18):0;let sh=9+Math.pow(s.back/100,1.65)*30+bulk*.85,arm=2.1+Math.pow((s.chest+s.back)/200,1.8)*15+bulk*.35,leg=2.8+Math.pow(s.legs/100,1.65)*19+bulk*.45;let waist=7+Math.pow(s.legs/100,1.5)*12+bulk*.85;
-for(let d of [-1,1]){let stride=k==='run'||k==='event'?Math.sin(t*6+d*1.57):0;let hip=[d*waist*.55,-78],knee=[d*(waist*.65+3)+stride*25,-40+(k==='squat'?-p*9:0)],foot=[d*(waist*.65+5)-stride*24,k==='squat'?-p*35:0];if(k==='bench'){knee=[d*18,-40];foot=[d*20,0]}muscle(hip,knee,leg,'#354c60');muscle(knee,foot,leg*.66);ellipse(foot[0]+4,foot[1],13,6,'#d7dfe2');line([foot[0]-7,foot[1]+4],[foot[0]+15,foot[1]+4],2,'#26343e')}
-body(0,-108,sh*.76,43);if(s.type!=='heavy'&&s.chest<30){for(let i=0;i<3;i++)for(let d of [-1,1])line([d*2,-123+i*6],[d*sh*.65,-120+i*6],.7,'#94664c88')}if(bulk>0)body(0,-92,17+bulk,24);poly([[-waist,-92],[waist,-92],[waist+2,-66],[-waist-2,-66]],'#263c51');line([-waist,-69],[waist,-69],2,'#728697');
-for(let d of [-1,1]){if(s.chest>=35)body(d*sh*.45,-130,sh*.30+s.chest*.14,5+s.chest*.23);if(s.back>=35)body(d*sh*.72,-110,2+s.back*.12,12+s.back*.10);if(bulk<5&&s.chest+s.back>=120)for(let i=0;i<3;i++)body(d*6,-108+i*10,3+s.chest*.035,4);if(s.chest+s.back>=85)body(d*sh,-137,arm*1.12,arm*1.2)}
-body(0,-153,5+s.back*.08+bulk*.15,14);body(0,-174,17,22);ellipse(0,-190,17,9,'#342b29');for(let d of [-1,1]){ellipse(d*17,-173,3,6,skin);ellipse(d*6,-177,3,1.6,'#302c2b')}body(0,-171,3,5);line([-5,-163],[5,-163],1.2,'#744638');
-let hands=[];
-for(let d of [-1,1]){let shoulder=[d*sh,-137],el=[d*(sh+9),-110],hand=[d*(sh+5),-79];
-if(k==='bench'){el=[d*(sh+18),-139+p*18];hand=[d*35,-190+p*40]}
-if(k==='pull'){el=[d*(sh+25),-163];hand=[d*48,-212+p*39]}
-if(k==='squat'){el=[d*(sh+20),-113];hand=[d*50,-143]}
-if(k==='run'||k==='event'){let a=Math.sin(t*6+d*1.57);el=[d*(sh+8)+a*12,-112];hand=[d*(sh+5)+a*22,-135]}
-if((k==='protein'||k==='meal')&&d===1){el=[45,-108];hand=[24-p*18,-105-p*62]}
-if(f){let a=f.k&&held?Math.sin(f.t*15):Math.sin(f.t*2)*.09;el=[d*68,-139+a*24];hand=[d*108,-139+a*49];let tip=[d*(155+s.wing*12),-152+a*78];poly([shoulder,el,hand,tip,[d*116,-90+a*42],[d*55,-96]],['','#bda17a','#a8b7c3','#303e49','#d3b16a'][s.wing]);for(let i=0;i<11;i++){let u=i/10,x=d*(46+u*(112+s.wing*12)),y=-140+a*u*75;g.save();g.translate(x,y);g.rotate(d*(-.35-u*.55));let q=grad(0,0,0,48,['','#f9f0da','#eaf7ff','#647985','#fff0bd'][s.wing],['','#a99b83','#849eaf','#17232d','#b18136'][s.wing]);ellipse(0,20,5+s.wing*.65,25+u*8+s.wing*3,q);line([0,0],[0,43],.7,'#8e806c');g.restore()}line(shoulder,tip,2+s.wing*.5,['','#76624d','#c3d3df','#101b25','#e4c47c'][s.wing])}
-muscle(shoulder,el,arm);muscle(el,hand,arm*.72);body(hand[0],hand[1],6,8);hands.push(hand);
-if(k==='protein'&&d===1){g.fillStyle=grad(hand[0]-7,0,hand[0]+7,0,'#176b83','#8de0e5');g.fillRect(hand[0]-7,hand[1]-25,14,25);g.fillStyle='#dce8eb';g.fillRect(hand[0]-8,hand[1]-27,16,5)}
-if(k==='meal'&&d===1)line(hand,[hand[0]-14,hand[1]-8],3,'#e1e6e8')}
-if(k==='bench'||k==='squat'){let y=hands[0][1];line([-86,y],[86,y],5,'#b8c4ca');line([-86,y-1],[86,y-1],1,'#f5f8fa');for(let d of [-1,1]){ellipse(d*70,y,8,23,'#18232c');ellipse(d*73,y,5,21,'#48555e');ellipse(d*73,y,3,4,'#a6b5bc')}}
-if(k==='work'){poly([[-30,-115],[30,-115],[30,-78],[-30,-78]],'#b69a6f');line([0,-115],[0,-78],2,'#e1c69b')}
-g.restore();
-if(k==='meal'){poly([[225,250],[400,250],[435,265],[260,265]],'#b08c68');line([260,265],[260,315],6,'#765b44');line([430,265],[430,315],6,'#765b44');ellipse(320,253,32,10,'#e9ece8');ellipse(313,253,12,6,'#b98756');ellipse(330,253,9,5,'#719854')}
-if(k==='sleep'){g.fillStyle='#fff';g.font='22px sans-serif';g.fillText('Z z z',200,160+Math.sin(t*2)*6)}
-g.fillStyle='#10222cbb';g.fillRect(12,12,210,31);g.fillStyle='#f3f7f8';g.font='bold 14px system-ui';g.fillText(f?(f.k?'自力羽ばたき / FIELD':'滑空 / LAKE'):task?task.a[0]:'TRAINING CENTER',22,32);
+const parts = { chest: "胸筋", back: "背中", legs: "脚力", cardio: "持久力" };
+const groups = [
+  ["bench", "pull", "squat", "run"],
+  ["protein", "meal", "sleep", "work"],
+  ["event", "upgrade"],
+];
+function migrate() {
+  s.pending = { ...s.pending };
+  s.fatigue = { ...fresh().fatigue, ...s.fatigue };
+  for (let p in parts) {
+    s.fatigue[p] = cap(Number(s.fatigue[p]) || 0);
+    s.pending[p] = Math.min(100 - s[p], cap(Number(s.pending[p]) || 0));
+  }
 }
-let last=performance.now();function tick(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(task){task.t+=dt;let q=Math.min(1,task.t/task.a[3]);$('message').textContent=task.a[0]+' '+(task.a[4]?Math.floor(q*task.n)+'/'+task.n+'回':Math.floor(q*100)+'%');if(q>=1)finish()}if(flight){let f=flight;f.t+=dt;if(!f.k){f.h-=dt*(held?.69:1.35)/[0,1,1.13,1.29,1.45][s.wing];f.z+=dt*(7+s.legs*.09)}else{let active=held&&f.st>0;f.st=Math.max(0,f.st-(active?dt*(6.8-s.cardio*.043):0));f.v=(f.v+dt*(active?power()*(.8+.2*f.st/100)-9.8:-9.8))*Math.exp(-dt*.48);f.h=Math.max(0,f.h+f.v*dt);if(!f.h)f.v=0;else f.air+=dt;f.peak=Math.max(f.peak,f.h)}$('message').textContent='距離 '+f.z.toFixed(1)+'m 高度 '+f.h.toFixed(1)+'m スタミナ '+Math.round(f.st)+'%';if(!f.k&&f.h<=0||f.k&&f.h===0&&(f.peak>0||f.t>9)||f.t>60)end()}draw();bubble();requestAnimationFrame(tick)}$('reset').onclick=()=>{if(confirm('セーブデータを消去しますか？')){s=fresh();task=flight=null;held=false;save();render()}};window.addEventListener('keydown',e=>{if(flight&&e.code==='Space'){e.preventDefault();held=true}});window.addEventListener('keyup',e=>{if(e.code==='Space')held=false});window.addEventListener('blur',()=>held=false);render();requestAnimationFrame(tick);
+migrate();
+const cost = (k) => (k === "upgrade" ? s.wing * 1000 : cfg[k][1]);
+function reason(k) {
+  const [, , energy, , part] = cfg[k];
+  if (k === "upgrade" && s.wing >= 4) return "最高レベル";
+  if (k === "event" && s.eventDay === s.day) return "本日出場済み";
+  if (k === "work" && s.worked >= 2) return "本日勤務済み（2回）";
+  if (k === "protein" && s.protein >= 3) return "タンパク質は十分";
+  if (
+    k === "meal" &&
+    s.hunger === 100 &&
+    s.energy === 100 &&
+    Object.values(s.fatigue).every((x) => !x)
+  )
+    return "満腹・回復済み";
+  if (part && s[part] + s.pending[part] >= 100) return "成長上限";
+  if (part && s.fatigue[part] >= 60) return "筋疲労 60%以上";
+  if ((part || k === "event") && s.hunger < 15) return "食事が必要";
+  if (s.energy < energy) return "体力不足";
+  if (s.money < cost(k)) return yen(cost(k) - s.money) + "不足";
+  return "";
+}
+const can = (k) => !reason(k);
+const total = () => Object.values(s.pending).reduce((a, b) => a + b, 0);
+const growth = (p) =>
+  Math.round(s.pending[p] * (s.hunger >= 40 ? 1 : s.hunger >= 15 ? 0.75 : 0.5));
+function thought() {
+  if (s.energy < 15 && s.money < 300) return "ひと眠りして、明日はバイトだ。";
+  if (s.money < 300)
+    return can("work")
+      ? "食費が心配だ。バイトに行こう。"
+      : "今日は寝て、明日働こう。";
+  if (s.hunger < 40) return "成長には満腹度40以上。食事にしよう。";
+  if (total() >= 10 || s.energy < 25 || s.fatigue.chest >= 60)
+    return "眠って筋肉を育てよう。";
+  if (power() > 10 && s.lift < 10) return "今なら飛べそうだ。自力離陸に挑戦！";
+  if (can("upgrade") && s.money >= cost("upgrade") + 800)
+    return "食費も残せるし、翼を改良しよう。";
+  if (!s.protein && s.money >= 650 && can("bench"))
+    return "プロテインを飲んでから胸を鍛えよう。";
+  let next = groups[0].filter(can).sort((a, b) => {
+    let score = (k) => {
+      let p = cfg[k][4];
+      return s[p] + s.pending[p] + s.fatigue[p] - (p === "chest" ? 12 : 0);
+    };
+    return score(a) - score(b);
+  })[0];
+  if (next)
+    return "次は" + cfg[next][0] + "で" + parts[cfg[next][4]] + "を鍛えよう。";
+  return total()
+    ? "そろそろ寝て、筋肉を育てよう。"
+    : can("work")
+      ? "バイトで改良費を貯めよう。"
+      : "今日はもう寝よう。";
+}
+function btn(label, fn, disabled = false, detail = "") {
+  let b = document.createElement("button");
+  b.textContent = label;
+  b.disabled = disabled;
+  b.onclick = fn;
+  if (detail) {
+    let span = document.createElement("span");
+    span.textContent = detail;
+    b.append(span);
+  }
+  $("actions").append(b);
+  return b;
+}
+function render() {
+  const row = (name, value) =>
+    '<div class="row">' + name + "<b>" + value + "</b></div>";
+  const meter = (name, v, extra = 0) =>
+    row(name, v + (extra ? " ＋" + extra : "")) +
+    '<div class="track"><i style="width:' +
+    v +
+    '%"></i><em style="width:' +
+    extra +
+    '%"></em></div>';
+  $("day").textContent = "DAY " + s.day;
+  $("status").innerHTML =
+    "<h2>コンディション</h2>" +
+    meter("体力", s.energy) +
+    meter("満腹度", s.hunger) +
+    row("プロテイン", s.protein + " / 3") +
+    '<hr><h2>筋力・持久力レベル</h2><div class="sub">初期体型　' +
+    (s.type === "heavy" ? "肥満型" : "ガリガリ型") +
+    " ・ 上限 Lv.100</div>" +
+    Object.keys(parts)
+      .map((p) => {
+        const gain = growth(p),
+          level = s[p],
+          fatigue = s.fatigue[p];
+        return (
+          '<section class="ability">' +
+          row(parts[p], "Lv." + level + " / 100") +
+          '<div class="track"><i style="width:' +
+          level +
+          '%"></i><em style="width:' +
+          gain +
+          '%"></em></div>' +
+          '<div class="forecast"><span>' +
+          (level === 100
+            ? "最高レベル"
+            : gain
+              ? "睡眠後 Lv." + (level + gain) + "（＋" + gain + "）"
+              : "睡眠後 変化なし") +
+          '</span><span class="' +
+          (fatigue >= 60 ? "tired" : "") +
+          '">疲労 ' +
+          fatigue +
+          "%" +
+          (fatigue >= 60 ? "・休養" : "") +
+          "</span></div></section>"
+        );
+      })
+      .join("") +
+    "<hr>" +
+    row("翼 Lv." + s.wing, wingNames[s.wing]) +
+    row("離陸出力", Math.round((power() / 9.8) * 100) + "%") +
+    "<hr>" +
+    row("所持金", yen(s.money)) +
+    '<div class="sub">収入 ' +
+    yen(s.income) +
+    " ／ 支出 " +
+    yen(s.expense) +
+    "</div>";
+  $("advice").textContent = flight
+    ? "長押しまたは連続ボタンで" +
+      (flight.k ? "羽ばたこう！" : "滑空距離を伸ばそう！")
+    : task
+      ? task.a[0] + "中　・　体力 " + s.energy + "　残高 " + yen(s.money)
+      : thought();
+  $("message").textContent = msg;
+  $("tabs").replaceChildren();
+  $("actions").replaceChildren();
+  if (task) {
+    btn(
+      "中止",
+      () => {
+        msg =
+          task.k === "upgrade"
+            ? "中止しました。改良費はかかりません"
+            : "中止しました。消費した費用・体力は戻りません";
+        task = null;
+        save();
+        render();
+      },
+      false,
+      task.k === "upgrade" ? "完成時に支払い" : "費用・体力は戻りません",
+    );
+    return;
+  }
+  if (flight) {
+    let b = btn("長押しで" + (flight.k ? "羽ばたく" : "滑空"), () => {});
+    b.className = "flight-control";
+    b.oncontextmenu = (e) => e.preventDefault();
+    b.onpointerdown = (e) => {
+      e.preventDefault();
+      held = true;
+      b.setPointerCapture(e.pointerId);
+    };
+    b.onpointerup =
+      b.onpointercancel =
+      b.onlostpointercapture =
+        () => (held = false);
+    let toggle = btn("連続" + (flight.k ? "羽ばたき" : "滑空"), () => {
+      auto = !auto;
+      toggle.textContent = auto
+        ? "連続操作を停止"
+        : "連続" + (flight.k ? "羽ばたき" : "滑空");
+    });
+    toggle.className = "flight-control";
+    btn("終了", end);
+    return;
+  }
+  ["筋トレ", "生活", "大会・翼", "飛行", "収支"].forEach((n, i) => {
+    let b = document.createElement("button");
+    b.textContent = n;
+    b.setAttribute("aria-pressed", tab === i);
+    b.onclick = () => {
+      tab = i;
+      render();
+    };
+    $("tabs").append(b);
+  });
+  if (tab < 3)
+    for (let k of groups[tab]) {
+      const [label, , energy, , part] = cfg[k];
+      const info = {
+        sleep: "翌日・疲労回復＋成長",
+        work: "+1,200円 ・ 体力−15",
+        protein: "疲労−10・次の成長＋2",
+        meal: "満腹＋45・体力＋25",
+        event: "体力−40・1日1回",
+        upgrade: wingNames[s.wing + 1],
+      };
+      const action = btn(
+        label + (part ? " ×" + reps(k) : ""),
+        () => start(k),
+        !can(k),
+        (cost(k) && !(k === "upgrade" && s.wing === 4)
+          ? yen(cost(k)) + " ・ "
+          : "") + (reason(k) || info[k] || "体力−" + energy),
+      );
+      if (part) {
+        const level = document.createElement("span");
+        level.textContent =
+          parts[part] +
+          " Lv." +
+          s[part] +
+          (growth(part) ? " → " + (s[part] + growth(part)) + "（睡眠後）" : "");
+        action.append(level);
+      }
+    }
+  if (tab === 3) {
+    $("message").textContent =
+      msg +
+      " ｜ 滑空 " +
+      s.glide.toFixed(1) +
+      "m ／ 離陸 " +
+      s.lift.toFixed(1) +
+      "m・" +
+      s.air.toFixed(1) +
+      "秒";
+    btn("滑空部門", () => fly(0), s.energy < 10, "体力−10");
+    btn(
+      "自力羽ばたき部門",
+      () => fly(1),
+      s.energy < 15,
+      "体力−15 ・ 出力100%超で離陸",
+    );
+  }
+  if (tab === 4)
+    s.ledger.forEach(([d, l, n, b]) => {
+      let e = document.createElement("div");
+      e.className = "entry";
+      e.textContent =
+        "DAY " +
+        d +
+        " " +
+        l +
+        " " +
+        (n > 0 ? "+" : "") +
+        yen(n) +
+        " ／ 残高 " +
+        yen(b);
+      $("actions").append(e);
+    });
+}
+let auto = false;
+function train(p, n, fatigue) {
+  s.pending[p] = Math.min(100 - s[p], s.pending[p] + n);
+  s.fatigue[p] = cap(s.fatigue[p] + fatigue);
+}
+function start(k) {
+  if (task || flight || !can(k)) return;
+  let a = cfg[k],
+    n = reps(k);
+  if (k !== "upgrade" && cost(k)) cash(-cost(k), a[0]);
+  s.energy -= a[2];
+  task = { k, a: [...a], t: 0, n };
+  if (a[4]) task.a[3] *= n / 10;
+  save();
+  render();
+}
+function finish() {
+  let { k, a, n } = task,
+    p = a[4];
+  msg = a[0] + " 完了！";
+  if (k === "upgrade") cash(-cost(k), a[0]);
+  if (k === "upgrade") msg = wingNames[++s.wing] + " が完成！";
+  if (p) {
+    train(
+      p,
+      Math.max(1, Math.round((a[5] * n) / 10)) + (s.protein ? 2 : 0),
+      35 + n * 3,
+    );
+    if (k === "run" || k === "squat") s.fat = cap(s.fat + 2);
+    if (s.protein) s.protein--;
+    s.hunger = cap(s.hunger - 9);
+    msg =
+      parts[p] +
+      "の疲労 " +
+      s.fatigue[p] +
+      "% ・ 今眠ると" +
+      parts[p] +
+      "＋" +
+      growth(p);
+  }
+  if (k === "protein") {
+    s.protein++;
+    s.hunger = cap(s.hunger + 5);
+    recover(10);
+  }
+  if (k === "meal") {
+    s.hunger = cap(s.hunger + 45);
+    s.energy = cap(s.energy + 25);
+    recover(25);
+  }
+  if (k === "sleep") {
+    let gains = [];
+    for (let p in parts) {
+      let gain = growth(p);
+      if (gain) gains.push(parts[p] + "＋" + gain);
+      s[p] += gain;
+      s.pending[p] = 0;
+    }
+    msg = "おはよう！ " + (gains.join("　") || "体力・疲労が全回復");
+    s.day++;
+    recover(100);
+    s.energy = 100;
+    s.hunger = cap(s.hunger - 15);
+    s.worked = 0;
+  }
+  if (k === "work") {
+    cash(1200, "給与");
+    s.worked++;
+    s.hunger = cap(s.hunger - 8);
+    msg = "給与 ＋1,200円";
+  }
+  if (k === "event") {
+    let score = ["back", "legs", "cardio"].reduce(
+      (v, p) => v + s[p] * (1 - s.fatigue[p] / 200),
+      0,
+    );
+    let prize = score >= 220 ? 3000 : score >= 150 ? 1800 : 700;
+    cash(prize, "大会賞金");
+    s.eventDay = s.day;
+    s.hunger = cap(s.hunger - 15);
+    train("back", 4, 30);
+    train("legs", 5, 40);
+    train("cardio", 7, 45);
+    msg = "大会賞金 ＋" + yen(prize);
+  }
+  task = null;
+  save();
+  render();
+}
+function fly(k) {
+  auto = held = false;
+  s.energy -= k ? 15 : 10;
+  flight = {
+    k,
+    h: k ? 0 : 5,
+    v: 0,
+    z: 0,
+    t: 0,
+    peak: k ? 0 : 5,
+    air: 0,
+    st: 100,
+  };
+  save();
+  render();
+}
+function end() {
+  if (!flight) return;
+  let f = flight,
+    v = f.k ? f.peak : f.z,
+    levels = f.k ? [1, 3, 5, 10] : [20, 50, 100, 200],
+    n = levels.filter((x) => v >= x).length;
+  for (let i = s.prizes[f.k]; i < n; i++)
+    cash([500, 1000, 2000, 4000][i], "飛行記録賞金");
+  s.prizes[f.k] = Math.max(n, s.prizes[f.k]);
+  if (f.k) {
+    s.lift = Math.max(s.lift, v);
+    s.air = Math.max(s.air, f.air);
+  } else s.glide = Math.max(s.glide, v);
+  flight = null;
+  auto = held = false;
+  msg = "競技終了：" + v.toFixed(1) + "m";
+  save();
+  render();
+}
+let last = performance.now(),
+  lastDraw = -Infinity;
+function tick(now) {
+  let dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (task) {
+    task.t += dt;
+    let q = Math.min(1, task.t / task.a[3]);
+    $("message").textContent =
+      (task.k === "event"
+        ? q < 0.5
+          ? "そり押し"
+          : "ウェイト運び"
+        : task.a[0]) +
+      " " +
+      (task.a[4]
+        ? Math.floor(q * task.n) + "/" + task.n + "回"
+        : Math.floor(q * 100) + "%");
+    if (q >= 1) finish();
+  }
+  if (flight) {
+    let f = flight;
+    f.t += dt;
+    if (!f.k) {
+      f.h -=
+        (dt * (held || auto ? 0.69 : 1.35)) / [0, 1, 1.13, 1.29, 1.45][s.wing];
+      f.z += dt * (7 + s.legs * 0.09 + s.cardio * 0.045);
+    } else {
+      f.z += dt * (f.h > 0 ? 5 : 0);
+      let active = (held || auto) && f.st > 0;
+      f.st = Math.max(0, f.st - (active ? dt * (6.8 - s.cardio * 0.043) : 0));
+      f.v =
+        (f.v +
+          dt * (active ? power() * (0.8 + (0.2 * f.st) / 100) - 9.8 : -9.8)) *
+        Math.exp(-dt * 0.48);
+      f.h = Math.max(0, f.h + f.v * dt);
+      if (!f.h) f.v = 0;
+      else f.air += dt;
+      f.peak = Math.max(f.peak, f.h);
+    }
+    $("message").textContent =
+      "距離 " +
+      f.z.toFixed(1) +
+      "m 高度 " +
+      f.h.toFixed(1) +
+      "m スタミナ " +
+      Math.round(f.st) +
+      "%";
+    if (
+      (!f.k && f.h <= 0) ||
+      (f.k && f.h === 0 && (f.peak > 0 || f.t > 9)) ||
+      f.t > 60
+    )
+      end();
+  }
+  if (task || flight || now - lastDraw >= 100) {
+    draw();
+    lastDraw = now;
+  }
+  requestAnimationFrame(tick);
+}
+$("reset").onclick = () => {
+  if (confirm("セーブデータを消去しますか？")) {
+    s = fresh();
+    migrate();
+    task = flight = null;
+    auto = held = false;
+    save();
+    render();
+  }
+};
+window.addEventListener("keydown", (e) => {
+  if (flight && e.code === "Space") {
+    e.preventDefault();
+    held = true;
+  }
+});
+window.addEventListener("keyup", (e) => {
+  if (e.code === "Space") held = false;
+});
+window.addEventListener("blur", () => {
+  auto = held = false;
+  if (flight) render();
+});
+render();
+requestAnimationFrame(tick);
