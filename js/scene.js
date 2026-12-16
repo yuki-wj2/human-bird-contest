@@ -249,6 +249,34 @@ function bar(x, y, w) {
       rect(u - 4, y - 16, 2, 32, "#637884");
     }
 }
+// In profile the shaft points toward the viewer. The near plate
+// occludes the grip. The elbow moves out of the image plane on descent.
+function benchPress(p, arm, bulk) {
+  const shoulder = [259, 210];
+  const grip = [259 + 22 * p, 128 + (66 - bulk * 0.68) * p];
+  const elbow = [grip[0] + 7 * Math.sin(Math.PI * p), grip[1] + 40];
+  limb(shoulder, elbow, arm, arm * 0.68);
+  limb(elbow, grip, arm * 0.78, 4);
+  local(...grip, () => {
+    ellipse(0, 0, 19, 19, ink);
+    ellipse(0, 0, 17, 17, grad(-12, -16, 12, 16, "#678499", "#23394b"));
+    ellipse(0, 0, 14, 14, ink);
+    ellipse(0, 0, 10, 10, "#324e60");
+    ellipse(0, 0, 6, 6, "#c1d4dc");
+    ellipse(0, 0, 3, 3, ink);
+  });
+}
+const pullBarY = 80;
+function pullBar() {
+  line([204, pullBarY], [436, pullBarY], 7, ink);
+  line([204, pullBarY - 2], [436, pullBarY - 2], 1, "#91abb7");
+  for (let d of [-1, 1]) {
+    const x = 320 + d * 53;
+    ellipse(x, pullBarY, 7, 6, skin);
+    for (let i = -4; i <= 5; i += 3)
+      line([x + i, pullBarY - 4], [x + i, pullBarY + 1], 2, light);
+  }
+}
 function athlete(k, p, t) {
   let bulk = s.type === "heavy" ? Math.max(0, 14 - s.fat * 0.18) : 0;
   let shoulder = 19 + s.back * 0.16 + bulk * 0.7,
@@ -261,7 +289,7 @@ function athlete(k, p, t) {
     bed = k === "sleep",
     bench = k === "bench";
   let X = 320 + (k === "work" ? Math.sin(t * 3) * 46 : 0),
-    Y = 200 + (squat ? p * 52 : pull ? -p * 50 : 0);
+    Y = 200 + (squat ? p * 52 : pull ? 20 - p * 54 : 0);
   ellipse(X, 318, 80, 9, "#081b2a66");
   if (bench || bed) {
     rect(191, 232, bed ? 273 : 176, 17, bed ? "#bed6df" : ink);
@@ -283,22 +311,17 @@ function athlete(k, p, t) {
     limb([321, 219], [389, 224], leg, 9, ink);
     limb([389, 224], [401, 307], leg * 0.76, 5);
     shoe(401, 308, 1);
-    let a = [259, 210],
-      b = [259 + p * 11, 124 + p * 64],
-      el = joint(a, b, 44, 1);
-    limb(a, el, arm, arm * 0.68);
-    limb(el, b, arm * 0.78, 4);
-    bar(...b, 69);
-    ellipse(...b, 6, 6, skin);
+    benchPress(p, arm, bulk);
     return;
   }
   if (pull) {
-    for (let x of [216, 424]) rect(x, 42, 8, 273, ink);
-    line([204, 44], [436, 44], 7, ink);
+    for (let x of [216, 424])
+      rect(x, pullBarY - 5, 8, 315 - (pullBarY - 5), ink);
   }
   for (let d of [-1, 1]) {
     let a = [X + d * waist * 0.52, Y],
-      b = [X + d * (squat ? 42 : 20), 308 - (pull ? 22 + p * 50 : 0)];
+      b = [X + d * (squat ? 42 : 20), 308];
+    if (pull) b = [X + d * 8, Y + 78];
     let knee = pull ? [X + d * 15, Y + 51] : joint(a, b, 55, -d);
     if (squat) knee[0] = X + d * (34 + 9 * p);
     limb(knee, b, leg * 0.78, 5);
@@ -354,7 +377,7 @@ function athlete(k, p, t) {
   for (let d of [-1, 1]) {
     let a = [x + d * r, y + 4],
       b = [x + d * (Math.max(w, r) + 6), y + 76];
-    if (pull) b = [320 + d * 53, 44];
+    if (pull) b = [320 + d * 53, pullBarY];
     if (squat) b = [x + d * 56, y + 3];
     if (k === "work") b = [x + d * 34, y + 54];
     if ((k === "meal" || k === "protein") && d === 1)
@@ -363,13 +386,14 @@ function athlete(k, p, t) {
     limb(a, el, arm, arm * 0.68);
     limb(el, b, arm * 0.78, 4);
     ellipse(...a, arm * 1.04, arm * 1.2, skin);
-    ellipse(...b, 5, 7, skin);
+    if (!pull) ellipse(...b, 5, 7, skin);
     if (d === 1 && k === "protein") {
       rect(b[0] - 6, b[1] - 12, 14, 21, "#53bfc2");
       rect(b[0] - 7, b[1] - 15, 16, 5, ink);
     }
     if (d === 1 && k === "meal") line(b, [b[0] - 11, b[1] - 5], 3, "white");
   }
+  if (pull) pullBar();
   if (squat) bar(x, y + 3, 92);
   if (k === "work") {
     rect(x - 32, y + 23, 64, 46, "#ba8651");
