@@ -607,100 +607,273 @@ function workshop(t) {
   );
   label("Lv." + lv + "   /   ×" + [0, 1, 1.13, 1.29, 1.45][lv], 460, 320, 17);
 }
-function sky(f) {
-  coast(f.z, f.t);
-  let field = f.k;
-  if (field) {
-    rect(0, 155, 640, 205, grad(0, 155, 0, 360, "#c0d794", "#538060"));
+// Landscapes are static. Water, course markers, pilot and airframe move independently.
+const scenery = ["lake", "field"].map((name) => {
+  const image = new Image();
+  image.src = "art/" + name + ".webp";
+  return image;
+});
+function water(f) {
+  for (let i = 1; i <= 175; i++) {
+    const depth = (i * 0.618 + f.z * 0.013 + f.t * 0.009) % 1;
+    const x = 320 + (((i * 197) % 900) - 450) * (0.7 + depth * 0.75);
+    const y = 192 + depth * depth * 176;
+    const shine = Math.sin(i * 3 + f.t * 2.7);
+    if (shine > 0) {
+      g.globalAlpha = shine * 0.68;
+      ellipse(
+        x,
+        y,
+        1 + depth * 6,
+        0.35 + depth * 0.55,
+        Math.abs(x - 495) < 60 ? "#fffddd" : "#a4efff",
+      );
+    }
+  }
+  g.globalAlpha = 1;
+  for (let i = 0; i < 5; i++) {
+    const z = 12 + i * 20 - (f.z % 100);
+    if (z < 0) continue;
+    const r = 12 / (12 + z);
+    for (let d of [-1, 1]) {
+      const x = 320 + d * 390 * r,
+        y = 188 + 180 * r;
+      local(
+        x,
+        y + Math.sin(f.t * 3 + i) * 2 * r,
+        () => {
+          ellipse(0, 2, 24, 4, "#15375188");
+          ellipse(0, -7, 11, 12, "#e75521");
+          rect(-10, -12, 20, 5, "#fff4ca");
+          ellipse(4, -15, 3, 2, "#ffbd6b");
+          line([-18, 0], [16, 0], 2, "white");
+        },
+        r,
+      );
+    }
+  }
+}
+function launchDeck(z) {
+  if (z > 14) return;
+  local(320, 271 + z * 10, () => {
     poly(
       [
-        [288, 155],
-        [352, 155],
-        [628, 360],
-        [12, 360],
+        [-107, 0],
+        [107, 0],
+        [245, 110],
+        [-245, 110],
       ],
-      "#68797b",
+      grad(0, 0, 0, 100, "#f7cd88", "#915237"),
     );
-    for (let i = 0; i < 10; i++) {
-      let d = (i * 0.1 + f.z * 0.05) % 1;
-      rect(320 - 6 * d, 155 + d * d * 205, d * 12, d * 20, "#fff8df");
+    for (let i = -5; i <= 5; i++) {
+      line([i * 18, 0], [i * 40, 102], 1, "#6b382b90");
     }
-  } else {
-    local(320, 241 + Math.min(140, f.z * 7), () => {
-      for (let d of [-1, 1]) {
-        line([d * 95, 0], [d * 110, 145], 12, ink);
-        line([d * 95, 6], [-d * 105, 126], 6, "#516877");
+    for (let y of [9, 21, 38, 61, 91])
+      line([-107 - y * 1.25, y], [107 + y * 1.25, y], 1.6, "#62382d8c");
+    for (const d of [-1, 1]) {
+      line([d * 104, 0], [d * 237, 108], 10, ink);
+      line([d * 102, 0], [d * 235, 108], 4, "#ffb23e");
+      for (let y of [0, 36, 86]) {
+        const x = d * (110 + y * 1.26);
+        line([x, y], [x, y - 37 - y * 0.42], 6, "#233a50");
+        line([x + 2, y], [x + 2, y - 37 - y * 0.42], 1.5, "#ffe2a1");
       }
+      line([d * 110, -37], [d * 218, 13], 5, ink);
+      line([d * 110, -39], [d * 218, 11], 2, "#fff2c9");
+    }
+    rect(-104, 0, 208, 4, "#fff4ce");
+    for (let y of [46, 70, 97])
       poly(
         [
-          [-106, 0],
-          [106, 0],
-          [244, 138],
-          [-244, 138],
+          [-35, y],
+          [0, y - 16],
+          [35, y],
+          [0, y - 7],
         ],
-        grad(0, 0, 0, 140, "#e6c596", "#926040"),
+        "#fff5d4",
       );
-      for (let i = 0; i < 10; i++)
-        rect(-106 - i * i, i * i, 212 + 2 * i * i, 2, "#63442f60");
-      for (let d of [-1, 1]) line([d * 102, 0], [d * 230, 128], 9, "#ef8855");
-      rect(-106, 0, 212, 6, "#fffcea");
-      for (let i = 0; i < 3; i++)
-        poly(
-          [
-            [-26, 42 + i * 29],
-            [0, 29 + i * 29],
-            [26, 42 + i * 29],
-            [0, 36 + i * 29],
-          ],
-          "#fffbea",
+  });
+}
+function runway(f) {
+  const width = 258 / (1 + f.h * 0.027);
+  local(320, 219, () => {
+    poly(
+      [
+        [-6, 0],
+        [6, 0],
+        [width, 144],
+        [-width, 144],
+      ],
+      grad(0, 0, 0, 144, "#c49878", "#3b4250"),
+    );
+    for (let d of [-1, 1]) {
+      line([d * 5, 0], [d * (width - 12), 144], 2, "#fff1ca");
+      for (let i = 1; i <= 10; i++) {
+        const u = (i * 0.1 + f.z * 0.017) % 1,
+          r = u * u;
+        const x = d * (6 + r * (width + 12));
+        ellipse(x, r * 144, 5 * r, 3 * r, "#ffef95");
+      }
+    }
+    for (let i = 0; i < 12; i++) {
+      const u = (i / 12 + f.z * 0.017) % 1,
+        r = u * u;
+      rect(-6 * r, r * 144, 12 * r, 22 * r, "#fff6d9");
+    }
+  });
+}
+function airfoil(lv, flex) {
+  const trim = ["", "#d67b32", "#139b9a", "#309bbc", "#ee751f"][lv];
+  const top = lv === 3 ? "#91c7d4" : "#fff6d7";
+  const shade = lv === 3 ? "#122d4b" : "#bd8763";
+  // Outer panels bend at the spar, independently of the inner grips.
+  local(
+    75,
+    -6,
+    () => {
+      g.scale(0.91 + lv * 0.057, 1);
+      if (lv === 1) {
+        for (let i = 0; i < 11; i++) {
+          const x = i * 12,
+            y = -i * 2;
+          local(x, y, () => {
+            const h = 41 - i * 2;
+            shape(
+              `M0 0 L20 -6 Q30 11 53 ${h - 6} Q30 ${h + 6} 5 ${h}Z`,
+              grad(0, -4, 0, h, top, shade),
+            );
+            line([6, 4], [33, h - 5], 1, "#fff6db");
+          });
+        }
+      } else {
+        shape(
+          "M0 0 Q85 -26 177 -27 L135 14 L0 43Z",
+          grad(0, -23, 0, 42, top, shade),
         );
-    });
-  }
-  let y = field ? 304 - 143 * (1 - Math.exp(-f.h / 9)) : 330 - f.h * 19;
-  let shadow = 1 / (1 + f.h * 0.09);
-  ellipse(320, field ? 310 : 333, 96 * shadow, 8 * shadow, "#15384945");
-  if (field && f.h > 10) {
-    g.save();
-    g.globalAlpha = Math.min(0.75, (f.h - 10) / 20);
-    for (let i = 0; i < 11; i++)
-      ellipse(
-        ((i * 173 + f.z) % 770) - 65,
-        (i * 113 + f.h * 5) % 380,
-        62,
-        12,
-        "#fff9eeaa",
+        for (let i = 1; i < 9; i++)
+          line([i * 17, -i * 3], [i * 15, 42 - i * 3], 2, "#152d4866");
+        if (lv === 4)
+          poly(
+            [
+              [144, -25],
+              [189, -57],
+              [172, -16],
+            ],
+            trim,
+          );
+      }
+      shape(
+        "M-2 -2 Q82 -35 177 -27 Q119 -22 104 -2 L-2 27Z",
+        grad(0, -28, 0, 27, top, lv === 3 ? "#213c53" : "#e8c39b"),
       );
+      shape("M0 6 Q96 -28 177 -27 Q96 -19 0 15Z", trim);
+      shape("M0 0 Q77 -33 177 -27 Q100 -31 0 5Z", "#fff7db");
+    },
+    1,
+    flex,
+  );
+  shape("M0 -5 L79 -13 L80 29 L12 42Z", grad(0, -8, 0, 38, top, shade));
+  for (let i = 1; i <= 4; i++)
+    line([i * 16, -6], [i * 16, 39 - i * 2], 1.5, "#60462e66");
+  line([5, -4], [79, -10], 7, trim);
+  line([5, -7], [79, -13], 2, "#ffffea");
+  line([0, 9], [78, 3], 5, ink);
+  line([0, 8], [78, 2], 1, "#9bbcc5");
+  line([59, 5], [59, 18], 5, ink);
+  line([52, 18], [66, 18], 5, ink);
+}
+function pilot(f, air) {
+  const active = flight && (held || auto) && f.st > 0;
+  const phase = f.t * 10;
+  // Ease into and out of the stroke without changing flight physics.
+  const dt = Math.max(0, f.t - (f.poseTime ?? 0));
+  f.poseTime = f.t;
+  f.stroke =
+    (f.stroke ?? 0) +
+    (Number(Boolean(active)) - (f.stroke ?? 0)) * (1 - Math.exp(-dt * 14));
+  const rest = -0.1 + Math.sin(f.t * 2) * 0.025;
+  const swing = 0.33 * Math.sin(phase) - 0.025;
+  const angle = rest + (swing - rest) * f.stroke;
+  const flex = -0.045 + (0.045 + 0.115 * Math.sin(phase - 0.9)) * f.stroke;
+  for (let d of [-1, 1]) {
+    g.save();
+    g.scale(d, 1);
+    local(0, 0, () => airfoil(s.wing, flex), 1, angle);
+    // Map the grip from wing coordinates into body space.
+    const hand = [
+      59 * Math.cos(angle) - 18 * Math.sin(angle),
+      59 * Math.sin(angle) + 18 * Math.cos(angle),
+    ];
+    const shoulder = [15, 4],
+      elbow = joint(shoulder, hand, 30, 1);
+    limb(shoulder, elbow, 7 + s.chest * 0.024, 5);
+    limb(elbow, hand, 6, 4);
+    ellipse(...hand, 6, 6, skin);
+    for (let i = -3; i <= 3; i += 3)
+      line([hand[0] + i, hand[1] - 4], [hand[0] + i, hand[1]], 1.8, light);
+    const knee = [11 + air * 5, 64 - air * 10],
+      ankle = [12 + air * 7, 89 - air * 25];
+    limb([8, 40], knee, 10, 7, ink);
+    limb(knee, ankle, 7, 5, ink);
+    shoe(...ankle, 1);
     g.restore();
   }
+  shape(
+    "M-20 0 Q0 -10 20 0 L14 45 Q0 54 -14 45Z",
+    grad(-18, 0, 18, 0, "#152841", "#365978"),
+  );
+  for (let d of [-1, 1]) line([d * 15, 1], [d * 7, 38], 4, "#f18e32");
+  rect(-12, 5, 24, 30, "#112737");
+  poly(
+    [
+      [-10, 12],
+      [10, 12],
+      [-2, 25],
+      [-4, 21],
+      [3, 15],
+      [-8, 15],
+    ],
+    "#fff8d6",
+  );
+  ellipse(0, -13, 14, 16, ink);
+  shape(
+    "M-14 -10 Q-16 -31 0 -30 Q16 -30 14 -10 Q0 -17 -14 -10",
+    grad(-13, 0, 13, 0, "#e26123", "#ffe998"),
+  );
+  line([-2, -28], [-1, -17], 3, "#fffce4");
+}
+function sky(f) {
+  const bg = scenery[f.k];
+  if (bg.complete && bg.naturalWidth) g.drawImage(bg, 0, 0, 640, 360);
+  else coast(f.z, f.t);
+  if (f.k) runway(f);
+  else {
+    water(f);
+    launchDeck(f.z);
+  }
+  const air = f.k ? Math.min(1, f.h / 3) : Math.min(1, f.z / 9);
+  const ground = f.k ? 310 : 285 + Math.min(1, f.z / 10) * 46;
+  const y = f.k
+    ? 215 - 48 * (1 - Math.exp(-f.h / 8))
+    : 190 - 24 * air + (5 - f.h) * 20;
+  ellipse(320, ground, 65 - 35 * air, 8 - 3 * air, "#11223766");
   local(
     320,
-    y - 58,
-    () => {
-      wings(
-        s.wing,
-        1,
-        (held || auto) && f.st > 0
-          ? Math.sin(f.t * 13) * 0.32
-          : Math.sin(f.t * 2) * 0.05,
-      );
-      for (let d of [-1, 1]) {
-        limb([d * 7, 34], [d * 15, 57], 7, 4, ink);
-        shoe(d * 15, 57, d);
-        limb([d * 10, 4], [d * 60, -17], 6, 4);
-      }
-      limb([0, 2], [0, 34], 17, 12, ink);
-      ellipse(0, -14, 12, 14, ink);
-      rect(-5, 0, 10, 32, "#ffa948");
-    },
-    0.8,
+    y,
+    () => pilot(f, air),
+    1 - 0.17 * air,
+    air * Math.sin(f.t * 2) * 0.035,
   );
-  rect(16, 16, 194, 39, "#14353edb");
-  label(
-    (field ? "高度  " + f.h.toFixed(1) : "距離  " + f.z.toFixed(1)) + " m",
-    30,
-    43,
-    21,
-  );
+  g.save();
+  g.translate(flight ? 226 : 0, 0);
+  g.fillStyle = "#10253ed4";
+  g.beginPath();
+  g.roundRect(16, 15, 155, 46, 11);
+  g.fill();
+  rect(27, 27, 3, 22, "#ffb751");
+  label(f.k ? "高度" : "距離", 39, 44, 16, "#ffe1a5");
+  label((f.k ? f.h : f.z).toFixed(1) + " m", 82, 45, 19);
+  g.restore();
 }
 function draw() {
   g.setTransform(2, 0, 0, 2, 0, 0);
