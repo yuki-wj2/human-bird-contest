@@ -24,7 +24,6 @@ const fresh = () => ({
   lift: 0,
   air: 0,
   prizes: [0, 0],
-  ledger: [[1, "初期資金", 3000, 3000]],
 });
 let tab = 0,
   task = null,
@@ -43,10 +42,14 @@ function readSave(name) {
     return null;
   }
 }
+// A save is any object with at least one known field. Older saves also
+// carry a ledger list, which is no longer used and is dropped on load.
+const saveFields = new Set([...Object.keys(fresh()), "ledger"]);
 function parseSave(raw) {
   try {
     const x = JSON.parse(raw);
-    if (!x || !Array.isArray(x.ledger)) return null;
+    if (!x || typeof x !== "object" || Array.isArray(x)) return null;
+    if (!Object.keys(x).some((name) => saveFields.has(name))) return null;
     return x;
   } catch {
     return null;
@@ -84,7 +87,9 @@ function commit(apply, reset = false) {
     if (syncState() || snapshot !== expected) return;
     apply();
     try {
-      const data = JSON.stringify(s);
+      // An empty ledger keeps the save readable by a Ver.7.1 tab that is still
+      // open, which treats a save without one as unreadable.
+      const data = JSON.stringify({ ...s, ledger: [] });
       if (reset) localStorage.removeItem(backupKey);
       else if (parseSave(snapshot)) {
         try {
@@ -118,11 +123,10 @@ function commit(apply, reset = false) {
 }
 const cap = (x) => Math.max(0, Math.min(100, x));
 const yen = (x) => x.toLocaleString("ja-JP") + "円";
-const cash = (n, label) => {
+const cash = (n) => {
   s.money += n;
   if (n > 0) s.income += n;
   else s.expense -= n;
-  s.ledger.unshift([s.day, label, n, s.money]);
 };
 const power = () =>
   (((1.1 + s.chest * 0.099 + s.back * 0.027) *
@@ -175,17 +179,18 @@ function migrate() {
     if (typeof value === "number" && (!Number.isFinite(s[name]) || s[name] < 0))
       s[name] = value;
   }
+  // Bring hand-edited or damaged values back into the ranges play can produce.
   for (const name of [...Object.keys(parts), "energy", "hunger", "fat"])
-    s[name] = cap(s[name]);
+    s[name] = Math.round(cap(s[name]));
+  for (const name of ["money", "income", "expense"])
+    s[name] = Math.floor(s[name]);
+  s.protein = Math.min(3, Math.floor(s.protein));
+  s.worked = Math.min(2, Math.floor(s.worked));
   s.wing = Math.max(1, Math.min(4, Math.floor(s.wing)));
   s.day = Math.max(1, Math.floor(s.day));
-  s.ledger = s.ledger.filter(
-    (row) =>
-      Array.isArray(row) &&
-      row.length >= 4 &&
-      Number.isFinite(row[2]) &&
-      Number.isFinite(row[3]),
-  );
+  if (s.type !== "skinny" && s.type !== "heavy") s.type = "skinny";
+  if (!Number.isInteger(s.eventDay) || s.eventDay > s.day) delete s.eventDay;
+  delete s.ledger;
   s.prizes = [s.glide, s.lift].map((record, i) =>
     Math.max(
       prizeCount(i, record),
@@ -195,13 +200,22 @@ function migrate() {
   s.pending = { ...s.pending };
   s.fatigue = { ...fresh().fatigue, ...s.fatigue };
   for (let p in parts) {
-    s.fatigue[p] = cap(Number(s.fatigue[p]) || 0);
-    s.pending[p] = Math.min(100 - s[p], cap(Number(s.pending[p]) || 0));
+    s.fatigue[p] = Math.round(cap(Number(s.fatigue[p]) || 0));
+    s.pending[p] = Math.min(
+      100 - s[p],
+      Math.round(cap(Number(s.pending[p]) || 0)),
+    );
   }
 }
+// Glide: 75m needs some leg training or a better wing, 200m needs strong legs,
+// high endurance and the top wing. Takeoff heights grow about 0.55m per 1%
+// of takeoff power above 100%, so 20m needs roughly 138%.
+const prizeTiers = [
+  [75, 110, 150, 200],
+  [2, 5, 10, 20],
+];
 function prizeCount(k, record) {
-  return (k ? [1, 3, 5, 10] : [20, 50, 100, 200]).filter((t) => record >= t)
-    .length;
+  return prizeTiers[k].filter((t) => record >= t).length;
 }
 loadState(readSave(key));
 function emergencyShift() {
@@ -251,7 +265,9 @@ function thought() {
   if (s.hunger < 40) return "成長には満腹度40以上。食事にしよう。";
   if (total() >= 10 || s.energy < 25 || s.fatigue.chest >= 60)
     return "眠って筋肉を育てよう。";
-  if (power() > 10 && s.lift < 10) return "今なら飛べそうだ。自力離陸に挑戦！";
+  // Suggest takeoff when today's power should clearly beat the height record.
+  if (power() > 10 && s.lift < (power() / 9.8 - 1) * 15)
+    return "今なら飛べそうだ。自力離陸に挑戦！";
   if (can("upgrade") && s.money >= cost("upgrade") + 800)
     return "食費も残せるし、翼を改良しよう。";
   if (!s.protein && s.money >= 650 && can("bench"))
@@ -388,7 +404,7 @@ function render() {
     btn("終了", end);
     return;
   }
-  ["筋トレ", "生活", "大会・翼", "飛行", "収支"].forEach((n, i) => {
+  ["筋トレ", "生活", "大会・翼", "飛行"].forEach((n, i) => {
     let b = document.createElement("button");
     b.textContent = n;
     b.setAttribute("aria-pressed", tab === i);
@@ -450,22 +466,6 @@ function render() {
       "体力−15 ・ 出力100%超で離陸",
     );
   }
-  if (tab === 4)
-    s.ledger.forEach(([d, l, n, b]) => {
-      let e = document.createElement("div");
-      e.className = "entry";
-      e.textContent =
-        "DAY " +
-        d +
-        " " +
-        l +
-        " " +
-        (n > 0 ? "+" : "") +
-        yen(n) +
-        " ／ 残高 " +
-        yen(b);
-      $("actions").append(e);
-    });
 }
 let auto = false;
 function train(p, n, fatigue) {
@@ -489,7 +489,7 @@ function completeTask() {
   let { k, a, n } = task,
     p = a[4];
   msg = a[0] + " 完了！";
-  if (cost(k)) cash(-cost(k), a[0]);
+  if (cost(k)) cash(-cost(k));
   s.energy -= a[2];
   if (k === "upgrade") msg = wingNames[++s.wing] + " が完成！";
   if (p) {
@@ -542,7 +542,7 @@ function completeTask() {
   }
   if (k === "work") {
     const pay = wage();
-    cash(pay, pay === 300 ? "短時間勤務" : "給与");
+    cash(pay);
     s.worked++;
     s.hunger = cap(s.hunger - 8);
     msg = "給与 ＋" + yen(pay);
@@ -553,7 +553,7 @@ function completeTask() {
       0,
     );
     let prize = score >= 220 ? 3000 : score >= 150 ? 1800 : 700;
-    cash(prize, "大会賞金");
+    cash(prize);
     s.eventDay = s.day;
     s.hunger = cap(s.hunger - 15);
     train("back", 4, 30);
@@ -601,8 +601,7 @@ function completeFlight() {
     v = f.k ? f.peak : f.z,
     n = prizeCount(f.k, v);
   s.energy -= f.k ? 15 : 10;
-  for (let i = s.prizes[f.k]; i < n; i++)
-    cash([500, 1000, 2000, 4000][i], "飛行記録賞金");
+  for (let i = s.prizes[f.k]; i < n; i++) cash([500, 1000, 2000, 4000][i]);
   s.prizes[f.k] = Math.max(n, s.prizes[f.k]);
   if (f.k) {
     s.lift = Math.max(s.lift, v);
@@ -615,6 +614,7 @@ function completeFlight() {
       ? "離陸できなかった。" + takeoffTip(f)
       : "競技終了：" + v.toFixed(1) + "m";
 }
+const groundEffect = 55;
 function advance(f, dt) {
   f.t += dt;
   if (!f.k) {
@@ -627,10 +627,12 @@ function advance(f, dt) {
     f.z += dt * (f.h > 0 ? 5 : 0);
     let active = (held || auto) && f.st > 0;
     f.st = Math.max(0, f.st - (active ? dt * (6.8 - s.cardio * 0.043) : 0));
-    f.v =
-      (f.v +
-        dt * (active ? power() * (0.8 + (0.2 * f.st) / 100) - 9.8 : -9.8)) *
-      Math.exp(-dt * 0.48);
+    // Flapping lift fades with height (ground effect), so a flier settles at a
+    // height in proportion to how far takeoff power exceeds 100%.
+    const thrust = active
+      ? (power() * (0.8 + (0.2 * f.st) / 100)) / (1 + f.h / groundEffect)
+      : 0;
+    f.v = (f.v + dt * (thrust - 9.8)) * Math.exp(-dt * 0.48);
     f.h = Math.max(0, f.h + f.v * dt);
     if (!f.h) f.v = 0;
     else f.air += dt;
