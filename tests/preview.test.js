@@ -1,9 +1,15 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
-for (const [file, saveKey] of [
-  ["js/game.js", "human-bird-v4"],
-  ["ver7/js/game.js", "human-bird-ver7-preview"],
+// The preview under /ver7/ uses the V7.2 prize tiers (glide 75/110/150/200m),
+// so the same flights earn fewer glide prizes there than in production.
+for (const [file, saveKey, expected] of [
+  ["js/game.js", "human-bird-v4", { glidePrizes: 2, glideMoney: 4500 }],
+  [
+    "ver7/js/game.js",
+    "human-bird-ver7-preview",
+    { glidePrizes: 1, glideMoney: 3500 },
+  ],
 ]) {
   require("node:test").describe(file, () => {
     const source = require("node:fs").readFileSync(file, "utf8");
@@ -64,7 +70,11 @@ for (const [file, saveKey] of [
       assert.equal(game(null, db)("s.money"), 4200);
       const repaired = game({ ledger: [null], prizes: null, glide: 80 });
       repaired("fly(0);flight.z=78;end()");
-      assert.ok(repaired("s.prizes[0]===2&&s.money===3000&&!flight"));
+      assert.ok(
+        repaired(
+          "s.prizes[0]===" + expected.glidePrizes + "&&s.money===3000&&!flight",
+        ),
+      );
     });
     test("flight distance and awards independent of display cadence", () => {
       for (let mode of [0, 1]) {
@@ -89,7 +99,7 @@ for (const [file, saveKey] of [
           const [distance, money] = JSON.parse(results[0]);
           console.log(distance, money);
           assert.ok(Math.abs(distance - (10.69 * 5 * 1.29) / 0.69) < 1e-8);
-          assert.equal(money, 4500);
+          assert.equal(money, expected.glideMoney);
         }
       }
     });
