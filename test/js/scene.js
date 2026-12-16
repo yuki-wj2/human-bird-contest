@@ -1,0 +1,996 @@
+function poly(a, col) {
+  g.fillStyle = col;
+  g.beginPath();
+  a.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+  g.fill();
+}
+function grad(x, y, X, Y, a, b) {
+  let q = g.createLinearGradient(x, y, X, Y);
+  q.addColorStop(0, a);
+  q.addColorStop(1, b);
+  return q;
+}
+function ellipse(x, y, rx, ry, col) {
+  g.fillStyle = col;
+  g.beginPath();
+  g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  g.fill();
+}
+function line(a, b, w, col) {
+  g.strokeStyle = col;
+  g.lineWidth = w;
+  g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(...a);
+  g.lineTo(...b);
+  g.stroke();
+}
+function rect(x, y, w, h, color) {
+  g.fillStyle = color;
+  g.fillRect(x, y, w, h);
+}
+function label(str, x, y, size = 14, color = "#fff") {
+  g.fillStyle = color;
+  g.font = "bold " + size + "px system-ui";
+  g.fillText(str, x, y);
+}
+function shape(d, color) {
+  g.fillStyle = color;
+  g.fill(new Path2D(d));
+}
+function local(x, y, fn, scale = 1, angle = 0) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(angle);
+  g.scale(scale, scale);
+  fn();
+  g.restore();
+}
+function coast(z, t) {
+  rect(0, 0, 640, 360, grad(0, 0, 0, 156, "#479ec8", "#ffebbb"));
+  ellipse(488, 81, 55, 55, "#fff9cf35");
+  ellipse(488, 81, 36, 36, "#fff6d3");
+  for (let i = 0; i < 16; i++) {
+    let x = ((i * 121 - z * 0.28 - t * 2 + 800) % 800) - 90,
+      y = 22 + ((i * 37) % 83);
+    ellipse(x, y, 46, 3, "#fff9ed88");
+    ellipse(x + 13, y - 4, 23, 6, "#fff9ed77");
+  }
+  for (let j = 0; j < 3; j++) {
+    let points = [[0, 155]];
+    for (let i = 0; i <= 65; i++)
+      points.push([
+        i * 10,
+        103 +
+          j * 18 +
+          Math.sin(i * 0.17 + j * 3) * 14 +
+          Math.cos(i * 0.51 + j) * 5 +
+          Math.sin(i * 2) * 2,
+      ]);
+    poly([...points, [650, 155]], ["#86afbc", "#6093a1", "#437884"][j]);
+  }
+  rect(0, 153, 640, 207, grad(0, 153, 0, 360, "#86d3d5", "#085472"));
+  for (let i = 0; i < 460; i++) {
+    let depth = (i * 0.61803 + t * 0.014) % 1,
+      y = 154 + depth * depth * 206,
+      x =
+        ((((i * 113.7 - z * depth * 10 + Math.sin(t * 2 + i) * 6) % 700) +
+          700) %
+          700) -
+        30;
+    let w = 3 + depth * 26;
+    line(
+      [x, y],
+      [x + w, y + 0.7 * Math.sin(i + t)],
+      0.5 + depth * 1.8,
+      Math.abs(x - 482) < 12 + depth * 56
+        ? "#ffefb7c0"
+        : i % 3
+          ? "#c2fafb55"
+          : "#155f8338",
+    );
+  }
+  for (let x of [95, 180, 520]) {
+    let y = 167 + (x % 23);
+    poly(
+      [
+        [x, y],
+        [x + 1, y - 17],
+        [x + 10, y],
+      ],
+      "#fff5df",
+    );
+    line([x - 3, y + 2], [x + 12, y + 2], 2, "#365368");
+  }
+}
+function gym(t) {
+  coast(0, t);
+  rect(0, 0, 640, 18, "#223c46");
+  for (let x = 0; x <= 640; x += 128) {
+    rect(x - 5, 18, 10, 215, "#284653");
+    rect(x + 5, 18, 2, 215, "#9db7b8");
+  }
+  rect(0, 186, 640, 7, "#304d58");
+  rect(0, 224, 640, 14, "#223845");
+  rect(0, 238, 640, 122, grad(0, 238, 0, 360, "#637c82", "#233c4c"));
+  for (let x = -6; x <= 6; x++)
+    line([320 + x * 65, 238], [320 + x * 136, 360], 1, "#183b4c80");
+  for (let y of [260, 293, 341]) rect(0, y, 640, 1, "#183b4c88");
+  for (let x of [64, 192, 320, 448, 576]) rect(x - 35, 8, 70, 4, "#fff6cd");
+  poly(
+    [
+      [218, 252],
+      [422, 252],
+      [520, 360],
+      [120, 360],
+    ],
+    "#162f3da6",
+  );
+  for (let x of [208, 432])
+    line([x, 252], [320 + (x - 320) * 2, 360], 3, "#ebbe64");
+  for (let x of [20, 500]) {
+    ellipse(x + 60, 275, 92, 8, "#112d3855");
+    for (let dx of [0, 116]) line([x + dx, 209], [x + dx, 270], 7, "#203342");
+    for (let y of [212, 244]) {
+      rect(x - 6, y, 129, 8, "#304854");
+      for (let i = 0; i < 4; i++) {
+        let u = x + 10 + i * 31;
+        line([u, y - 8], [u + 15, y - 8], 4, "#a8bec3");
+        for (let v of [u, u + 15]) {
+          rect(v - 4, y - 18, 9, 19, "#132837");
+          rect(v - 3, y - 16, 7, 3, "#526571");
+        }
+      }
+    }
+  }
+}
+const ink = "#13293b",
+  skin = "#d99065",
+  light = "#ffcb96";
+function limb(a, b, r, end = r * 0.7, color = skin) {
+  let dx = b[0] - a[0],
+    dy = b[1] - a[1],
+    l = Math.hypot(dx, dy);
+  local(
+    ...a,
+    () => {
+      let paint = grad(
+        0,
+        -r,
+        0,
+        r,
+        color === skin ? light : "#507080",
+        color === skin ? "#8e483b" : ink,
+      );
+      paint.addColorStop(0.42, color);
+      shape(
+        "M0 " +
+          -r * 0.8 +
+          " Q" +
+          l * 0.34 +
+          " " +
+          -r * 1.45 +
+          " " +
+          l +
+          " " +
+          -end +
+          " Q" +
+          (l + end * 1.6) +
+          " 0 " +
+          l +
+          " " +
+          end +
+          " Q" +
+          l * 0.34 +
+          " " +
+          r * 1.32 +
+          " 0 " +
+          r * 0.8 +
+          " Q" +
+          -r * 1.6 +
+          " 0 0 " +
+          -r * 0.8,
+        paint,
+      );
+    },
+    1,
+    Math.atan2(dy, dx),
+  );
+}
+// Two equal-length bones. The sign selects the side of the joint.
+function joint(a, b, len, sign) {
+  let x = b[0] - a[0],
+    y = b[1] - a[1],
+    d = Math.hypot(x, y) || 1,
+    h = (sign * Math.sqrt(Math.max(0, len * len - (d * d) / 4))) / d;
+  return [a[0] + x / 2 - y * h, a[1] + y / 2 + x * h];
+}
+function head(x, y, side = false, sleep = false) {
+  local(x, y, () => {
+    ellipse(0, 0, 13, 16, grad(-12, 0, 12, 5, light, "#aa5941"));
+    shape("M-12 -1 L-10 9 Q0 24 10 9 L12 -3Z", skin);
+    shape(
+      "M-12 3 Q-20 -13 -8 -17 L-11 -21 Q2 -17 10 -20 L8 -17 Q19 -16 12 -4 L8 -10 Q3 -6 -9 -7Z",
+      "#292937",
+    );
+    for (let d of [-1, 1]) {
+      if (side && d < 0) continue;
+      let u = d * 5 + (side ? 4 : 0);
+      line([u - 2, -3], [u + 2, -3], 1.7, "#53322d");
+      ellipse(u, 0, 1.6, sleep ? 0.4 : 1.35, ink);
+    }
+    poly(
+      [
+        [side ? 11 : 0, 0],
+        [side ? 15 : -2, 5],
+        [side ? 10 : 2, 5],
+      ],
+      "#ab5742",
+    );
+    line([side ? 6 : -3, 9], [side ? 10 : 3, 9], 1, "#783c35");
+  });
+}
+function shoe(x, y, d) {
+  local(x, y, () => {
+    g.scale(d, 1);
+    shape("M-6 -7 L5 -7 Q8 -2 16 0 L17 5 H-7Z", ink);
+    line([-6, 5], [16, 5], 3, "#f7eada");
+    line([2, 0], [7, -2], 2, "#efae42");
+  });
+}
+function bar(x, y, w) {
+  line([x - w, y], [x + w, y], 6, "#a8b8bd");
+  line([x - w, y - 2], [x + w, y - 2], 1, "white");
+  for (let d of [-1, 1])
+    for (let i = 0; i < 2; i++) {
+      let u = x + d * (w - 19 + i * 10);
+      rect(u - 5, y - 24 + i * 5, 10, 48 - i * 10, i ? ink : "#293e51");
+      rect(u - 4, y - 16, 2, 32, "#637884");
+    }
+}
+// In profile the shaft points toward the viewer. The near plate
+// occludes the grip. The elbow moves out of the image plane on descent.
+function benchPress(p, arm, bulk) {
+  const shoulder = [259, 210];
+  const grip = [259 + 22 * p, 128 + (66 - bulk * 0.68) * p];
+  const elbow = [grip[0] + 7 * Math.sin(Math.PI * p), grip[1] + 40];
+  limb(shoulder, elbow, arm, arm * 0.68);
+  limb(elbow, grip, arm * 0.78, 4);
+  local(...grip, () => {
+    ellipse(0, 0, 19, 19, ink);
+    ellipse(0, 0, 17, 17, grad(-12, -16, 12, 16, "#678499", "#23394b"));
+    ellipse(0, 0, 14, 14, ink);
+    ellipse(0, 0, 10, 10, "#324e60");
+    ellipse(0, 0, 6, 6, "#c1d4dc");
+    ellipse(0, 0, 3, 3, ink);
+  });
+}
+const pullBarY = 80;
+function pullBar() {
+  line([204, pullBarY], [436, pullBarY], 7, ink);
+  line([204, pullBarY - 2], [436, pullBarY - 2], 1, "#91abb7");
+  for (let d of [-1, 1]) {
+    const x = 320 + d * 53;
+    ellipse(x, pullBarY, 7, 6, skin);
+    for (let i = -4; i <= 5; i += 3)
+      line([x + i, pullBarY - 4], [x + i, pullBarY + 1], 2, light);
+  }
+}
+// The utensil tip drives the wrist, so contact is independent of arm size.
+function nutritionPose(drink, q) {
+  const cycle = drink ? q : (q * 4) % 1;
+  const ease = (a, b) => {
+    const u = Math.max(0, Math.min(1, (cycle - a) / (b - a)));
+    return u * u * (3 - 2 * u);
+  };
+  const lift = drink
+    ? ease(0.04, 0.34) - ease(0.75, 0.98)
+    : ease(0.17, 0.49) - ease(0.64, 0.94);
+  const sip = drink ? ease(0.34, 0.51) - ease(0.62, 0.75) : 0;
+  const tilt = drink ? -0.29 * sip : 0.16 * lift;
+  const face = [310 + lift * 3, 101];
+  const mouth = [
+    face[0] + 10 * Math.cos(tilt) - 9 * Math.sin(tilt),
+    face[1] + 10 * Math.sin(tilt) + 9 * Math.cos(tilt),
+  ];
+  const scoop = ease(0, 0.16) - ease(0.94, 1);
+  const base = drink
+    ? [349, 142]
+    : [340 - 10 * scoop, 177 + 6 * Math.sin(Math.PI * scoop)];
+  const tip = [
+    base[0] + (mouth[0] - base[0]) * lift + 9 * Math.sin(Math.PI * lift),
+    base[1] + (mouth[1] - base[1]) * lift,
+  ];
+  const angle = drink ? 1.48 - 1.1 * lift - 0.83 * sip : -0.33 + 0.45 * lift;
+  const length = drink ? 21 : 26;
+  const wrist = [
+    tip[0] + length * Math.cos(angle),
+    tip[1] + length * Math.sin(angle),
+  ];
+  const shoulder = [300 + 5 * lift, 130];
+  const elbow = joint(shoulder, wrist, 39, 1);
+  return { shoulder, elbow, wrist, tip, angle, face, tilt, mouth, cycle, lift };
+}
+function nutrition(drink, q, arm, leg, bulk) {
+  const { shoulder, elbow, wrist, tip, angle, face, tilt, cycle } =
+    nutritionPose(drink, q);
+  ellipse(323, 310, 102, 10, "#122d3655");
+  if (!drink) {
+    rect(242, 221, 81, 12, ink);
+    for (let x of [248, 306]) rect(x, 232, 8, 76, ink);
+    limb([287, 211], [351, 215], leg + 3, 10, ink);
+    limb([351, 215], [343, 300], leg * 0.8, 5);
+    shoe(343, 301, 1);
+  } else {
+    for (let d of [-1, 1]) {
+      let hip = [290 + d * 7, 201],
+        knee = [289 + d * 13, 252],
+        foot = [290 + d * 22, 301];
+      limb(knee, foot, leg * 0.8, 5);
+      limb(hip, knee, leg, 8);
+      limb(hip, [290 + d * 10, 230], leg + 2, leg, ink);
+      shoe(...foot, 1);
+    }
+  }
+  limb(
+    [290, drink ? 201 : 209],
+    shoulder,
+    17 + bulk * 0.8,
+    17 + s.back * 0.055,
+    ink,
+  );
+  line([281, 193], [shoulder[0] - 9, 140], 3, "#68c9c1");
+  limb(shoulder, [face[0] - 4, face[1] + 11], 8, 7);
+  local(...face, () => head(0, 0, true), 1, tilt);
+  if (!drink) {
+    rect(317, 193, 102, 10, "#ae764d");
+    for (let x of [322, 407]) rect(x, 203, 7, 103, ink);
+    ellipse(349, 186, 31, 7, "#fffdf0");
+    ellipse(349, 182, 24, 6, "#d68832");
+    for (
+      let i = Math.min(4, Math.floor(q * 4 + (cycle > 0.15 ? 1 : 0)));
+      i < 4;
+      i++
+    )
+      ellipse(332 + i * 10, 179, 6, 4, i % 2 ? "#6a983c" : "#ffd873");
+  }
+  limb(shoulder, elbow, arm, arm * 0.7);
+  limb(elbow, wrist, arm * 0.8, 4);
+  local(
+    ...tip,
+    () => {
+      if (drink) {
+        rect(0, -2, 8, 4, ink);
+        rect(7, -9, 5, 18, ink);
+        rect(12, -8, 21, 16, grad(0, -8, 0, 8, "#a4f2ef", "#087987"));
+        rect(28, -7, 2, 14, "#d3ffff");
+      } else {
+        line([4, 0], [31, 0], 3, "#b6cbd6");
+        ellipse(3, 0, 6, 2.4, "#eaf3f7");
+        if (cycle > 0.1 && cycle < 0.53) ellipse(4, -3, 5, 3, "#ffbc42");
+      }
+    },
+    1,
+    angle,
+  );
+  ellipse(...wrist, 6, 6, skin);
+  for (let i = -1; i <= 1; i++)
+    line(
+      [wrist[0] - 3, wrist[1] + i * 3],
+      [wrist[0] + 3, wrist[1] + i * 3],
+      2,
+      light,
+    );
+}
+
+function athlete(k, p, t) {
+  let bulk = s.type === "heavy" ? Math.max(0, 14 - s.fat * 0.18) : 0;
+  let shoulder = 19 + s.back * 0.16 + bulk * 0.7,
+    waist = 14 + bulk * 1.45 + s.legs * 0.04,
+    arm = 5 + s.chest * 0.063 + s.back * 0.02 + bulk * 0.32,
+    leg = 8 + s.legs * 0.09 + bulk * 0.48;
+  if (k === "meal" || k === "protein")
+    return nutrition(k === "protein", t / task.a[3], arm, leg, bulk);
+  if (k === "run" || k === "event") return race(k, t, arm, leg, bulk);
+  let squat = k === "squat",
+    pull = k === "pull",
+    bed = k === "sleep",
+    bench = k === "bench";
+  let X = 320 + (k === "work" ? Math.sin(t * 3) * 46 : 0),
+    Y = 200 + (squat ? p * 52 : pull ? 20 - p * 54 : 0);
+  ellipse(X, 318, 80, 9, "#081b2a66");
+  if (bench || bed) {
+    rect(191, 232, bed ? 273 : 176, 17, bed ? "#bed6df" : ink);
+    for (let x of [207, bed ? 450 : 350]) rect(x, 249, 9, 67, ink);
+    if (bed) {
+      ellipse(226, 224, 32, 10, "white");
+      label("Z  z  z", 184, 163 + Math.sin(t * 2) * 6, 20);
+    }
+    limb([243, 215], [321, 216], 15 + bulk * 0.65, 14 + bulk, ink);
+    limb([231, 215], [246, 215], 8, 8);
+    local(225, 211, () => head(0, 0, true, bed), 1, -Math.PI / 2);
+    if (bed) {
+      shape(
+        "M249 188 Q325 180 461 211 L469 246 H259Z",
+        grad(250, 186, 250, 242, "#ebf3ef", "#769bac"),
+      );
+      return;
+    }
+    limb([321, 219], [389, 224], leg, 9, ink);
+    limb([389, 224], [401, 307], leg * 0.76, 5);
+    shoe(401, 308, 1);
+    benchPress(p, arm, bulk);
+    return;
+  }
+  if (pull) {
+    for (let x of [216, 424])
+      rect(x, pullBarY - 5, 8, 315 - (pullBarY - 5), ink);
+  }
+  for (let d of [-1, 1]) {
+    let a = [X + d * waist * 0.52, Y],
+      b = [X + d * (squat ? 42 : 20), 308];
+    if (pull) b = [X + d * 8, Y + 78];
+    let knee = pull ? [X + d * 15, Y + 51] : joint(a, b, 55, -d);
+    if (squat) knee[0] = X + d * (34 + 9 * p);
+    limb(knee, b, leg * 0.78, 5);
+    limb(a, knee, leg, leg * 0.62);
+    limb(
+      a,
+      [a[0] * 0.37 + knee[0] * 0.63, a[1] * 0.37 + knee[1] * 0.63],
+      leg + 2,
+      leg,
+      ink,
+    );
+    shoe(...b, d);
+  }
+  let y =
+      Y - 80 + (squat ? p * 9 : 0) + (k === "idle" ? Math.sin(t * 2) * 1.4 : 0),
+    x = X;
+  limb([x, y - 19], [x, y + 2], 8, 9);
+  let r = shoulder,
+    w = waist;
+  local(x, y, () => {
+    let h = Y - y;
+    let cloth = grad(-r, 0, r, 8, "#35667a", "#0c263c");
+    cloth.addColorStop(0.48, "#1d475c");
+    shape(
+      `M${-r} 0 L-9 -5 Q0 9 9 -5 L${r} 0 Q${w + bulk} 45 ${w} ${h} L${-w} ${h} Q${-w - bulk} 42 ${-r} 0`,
+      cloth,
+    );
+    for (let d of [-1, 1]) {
+      g.save();
+      g.scale(d, 1);
+      shape(
+        `M2 10 Q${r} -3 ${r - 2} 12 Q${r} ${25 + s.chest * 0.115} 2 ${23 + s.chest * 0.1}Z`,
+        grad(0, 7, 0, 33, "#427389", "#123145"),
+      );
+      line([r - 4, 2], [r - 6, 12], 3, "#f6bf5e");
+      line([w - 3, h - 5], [w - 4, h - 24], 2, "#56b6b2");
+      g.restore();
+    }
+    rect(-w, h - 5, w * 2, 18, ink);
+    poly(
+      [
+        [-9, 12],
+        [10, 12],
+        [-2, 23],
+        [-4, 19],
+        [3, 15],
+        [-7, 15],
+      ],
+      "#e3faf0",
+    );
+  });
+  head(x, y - 30);
+  for (let d of [-1, 1]) {
+    let a = [x + d * r, y + 4],
+      b = [x + d * (Math.max(w, r) + 6), y + 76];
+    if (pull) b = [320 + d * 53, pullBarY];
+    if (squat) b = [x + d * 56, y + 3];
+    if (k === "work") b = [x + d * 34, y + 54];
+    let el = joint(a, b, 37, squat || pull ? d : -d);
+    limb(a, el, arm, arm * 0.68);
+    limb(el, b, arm * 0.78, 4);
+    ellipse(...a, arm * 1.04, arm * 1.2, skin);
+    if (!pull) ellipse(...b, 5, 7, skin);
+  }
+  if (pull) pullBar();
+  if (squat) bar(x, y + 3, 92);
+  if (k === "work") {
+    rect(x - 32, y + 23, 64, 46, "#ba8651");
+    rect(x - 5, y + 23, 10, 46, "#e2bb85");
+  }
+}
+function wings(lv, u, flap) {
+  let color = ["", "#d29a58", "#3cb7bb", "#355476", "#f6a938"][lv];
+  for (let d of [-1, 1]) {
+    g.save();
+    g.scale(d, 1);
+    g.rotate(flap);
+    let span = 165 + lv * 17;
+    g.scale(span / 220, 1);
+    line([0, 0], [105, -34], 6, ink);
+    local(105, -34, () => line([0, 0], [115, -12], 5, ink), 1, (1 - u) * 0.7);
+    for (let i = 0; i < 12; i++) {
+      let a = i * 17 + 10,
+        y = -Math.min(a * 0.32, 33 + (a - 104) * 0.105),
+        h = 37 + Math.sin(i * 0.31) * 28 - i * 1.45;
+      let q = Math.max(0, Math.min(1, u * 2 - i / 12));
+      if (!q) continue;
+      local(
+        a,
+        y,
+        () => {
+          let paint = grad(0, 0, 0, h, lv === 3 ? "#739db1" : "#fffcee", color);
+          if (lv === 1)
+            shape(`M0 0 L18 -4 Q38 ${h} 24 ${h} Q7 ${h} 0 0`, paint);
+          else
+            poly(
+              [
+                [0, 0],
+                [18, -4],
+                [lv === 4 ? 42 : 29, h - 3],
+                [lv === 4 ? 23 : 11, h],
+              ],
+              paint,
+            );
+          line(
+            [0, 0],
+            [lv === 1 ? 23 : 12, h - 4],
+            1.5,
+            lv === 2 ? ink : "#ffffff77",
+          );
+          if (lv >= 3) line([3, 4], [22, h - 9], 2, "#fff6");
+        },
+        q,
+        (1 - q) * 0.8,
+      );
+    }
+    if (u > 0.6) {
+      line([0, 0], [105, -34], 8, color);
+      line([105, -34], [220, -46], 7, color);
+      if (lv === 4) {
+        poly(
+          [
+            [188, -44],
+            [229, -73],
+            [218, -30],
+          ],
+          ink,
+        );
+        line([190, -42], [226, -68], 3, color);
+      }
+    }
+    g.restore();
+  }
+}
+function workshop(t) {
+  rect(0, 0, 640, 360, grad(0, 0, 0, 360, "#183a4d", "#0c2534"));
+  for (let x = 0; x < 640; x += 20) rect(x, 0, 1, 360, "#9be8d214");
+  for (let y = 0; y < 360; y += 20) rect(0, y, 640, 1, "#9be8d214");
+  let q = task ? t / task.a[3] : 1,
+    lv = s.wing + (task ? 1 : 0);
+  label("WING LAB    /    0" + lv, 26, 42, 16, "#8fe0cf");
+  label(wingNames[lv], 26, 76, 24);
+  local(320, 185, () => {
+    wings(lv, q, 0);
+    ellipse(0, 9, 16, 33, grad(-15, 0, 15, 0, "#efcf8f", "#ab6736"));
+    rect(-8, -14, 16, 40, ink);
+  });
+  if (task) {
+    for (let d of [-1, 1]) {
+      let x = 320 + d * Math.min(q * 420, 216);
+      rect(x, 100, 2, 162, "#8dfff9");
+      for (let i = 0; i < 16; i++)
+        ellipse(
+          x + Math.sin(i * 7 + t) * i * 2,
+          173 - q * 49 + ((i * 7 + t * 90) % 70),
+          1.5,
+          2,
+          "#ffe79b",
+        );
+    }
+  }
+  rect(55, 286, 530, 3, "#7ed3cc");
+  label(
+    task
+      ? ["主桁を接合", "翼面を展開", "補強・調整"][
+          Math.min(2, Math.floor(q * 3))
+        ]
+      : ["", "羽根の重ね張り", "軽量リブ構造", "カーボン外皮", "翼端フィン"][
+          lv
+        ],
+    55,
+    320,
+    17,
+  );
+  label("Lv." + lv + "   /   ×" + [0, 1, 1.13, 1.29, 1.45][lv], 460, 320, 17);
+}
+// Landscapes are static. Water, course markers, pilot and airframe move independently.
+const scenery = ["lake", "field"].map((name) => {
+  const image = new Image();
+  image.src = "art/" + name + ".webp";
+  return image;
+});
+function water(f) {
+  for (let i = 1; i <= 175; i++) {
+    const depth = (i * 0.618 + f.z * 0.013 + f.t * 0.009) % 1;
+    const x = 320 + (((i * 197) % 900) - 450) * (0.7 + depth * 0.75);
+    const y = 192 + depth * depth * 176;
+    const shine = Math.sin(i * 3 + f.t * 2.7);
+    if (shine > 0) {
+      g.globalAlpha = shine * 0.68;
+      ellipse(
+        x,
+        y,
+        1 + depth * 6,
+        0.35 + depth * 0.55,
+        Math.abs(x - 495) < 60 ? "#fffddd" : "#a4efff",
+      );
+    }
+  }
+  g.globalAlpha = 1;
+  for (let i = 0; i < 5; i++) {
+    const z = 12 + i * 20 - (f.z % 100);
+    if (z < 0) continue;
+    const r = 12 / (12 + z);
+    for (let d of [-1, 1]) {
+      const x = 320 + d * 390 * r,
+        y = 188 + 180 * r;
+      local(
+        x,
+        y + Math.sin(f.t * 3 + i) * 2 * r,
+        () => {
+          ellipse(0, 2, 24, 4, "#15375188");
+          ellipse(0, -7, 11, 12, "#e75521");
+          rect(-10, -12, 20, 5, "#fff4ca");
+          ellipse(4, -15, 3, 2, "#ffbd6b");
+          line([-18, 0], [16, 0], 2, "white");
+        },
+        r,
+      );
+    }
+  }
+}
+function launchDeck(z) {
+  if (z > 14) return;
+  local(320, 271 + z * 10, () => {
+    poly(
+      [
+        [-107, 0],
+        [107, 0],
+        [245, 110],
+        [-245, 110],
+      ],
+      grad(0, 0, 0, 100, "#f7cd88", "#915237"),
+    );
+    for (let i = -5; i <= 5; i++) {
+      line([i * 18, 0], [i * 40, 102], 1, "#6b382b90");
+    }
+    for (let y of [9, 21, 38, 61, 91])
+      line([-107 - y * 1.25, y], [107 + y * 1.25, y], 1.6, "#62382d8c");
+    for (const d of [-1, 1]) {
+      line([d * 104, 0], [d * 237, 108], 10, ink);
+      line([d * 102, 0], [d * 235, 108], 4, "#ffb23e");
+      for (let y of [0, 36, 86]) {
+        const x = d * (110 + y * 1.26);
+        line([x, y], [x, y - 37 - y * 0.42], 6, "#233a50");
+        line([x + 2, y], [x + 2, y - 37 - y * 0.42], 1.5, "#ffe2a1");
+      }
+      line([d * 110, -37], [d * 218, 13], 5, ink);
+      line([d * 110, -39], [d * 218, 11], 2, "#fff2c9");
+    }
+    rect(-104, 0, 208, 4, "#fff4ce");
+    for (let y of [46, 70, 97])
+      poly(
+        [
+          [-35, y],
+          [0, y - 16],
+          [35, y],
+          [0, y - 7],
+        ],
+        "#fff5d4",
+      );
+  });
+}
+function runway(f) {
+  const width = 258 / (1 + f.h * 0.027);
+  local(320, 219, () => {
+    poly(
+      [
+        [-6, 0],
+        [6, 0],
+        [width, 144],
+        [-width, 144],
+      ],
+      grad(0, 0, 0, 144, "#c49878", "#3b4250"),
+    );
+    for (let d of [-1, 1]) {
+      line([d * 5, 0], [d * (width - 12), 144], 2, "#fff1ca");
+      for (let i = 1; i <= 10; i++) {
+        const u = (i * 0.1 + f.z * 0.017) % 1,
+          r = u * u;
+        const x = d * (6 + r * (width + 12));
+        ellipse(x, r * 144, 5 * r, 3 * r, "#ffef95");
+      }
+    }
+    for (let i = 0; i < 12; i++) {
+      const u = (i / 12 + f.z * 0.017) % 1,
+        r = u * u;
+      rect(-6 * r, r * 144, 12 * r, 22 * r, "#fff6d9");
+    }
+  });
+}
+function airfoil(lv, flex) {
+  const trim = ["", "#d67b32", "#139b9a", "#309bbc", "#ee751f"][lv];
+  const top = lv === 3 ? "#91c7d4" : "#fff6d7";
+  const shade = lv === 3 ? "#122d4b" : "#bd8763";
+  // Outer panels bend at the spar, independently of the inner grips.
+  local(
+    75,
+    -6,
+    () => {
+      g.scale(0.91 + lv * 0.057, 1);
+      if (lv === 1) {
+        for (let i = 0; i < 11; i++) {
+          const x = i * 12,
+            y = -i * 2;
+          local(x, y, () => {
+            const h = 41 - i * 2;
+            shape(
+              `M0 0 L20 -6 Q30 11 53 ${h - 6} Q30 ${h + 6} 5 ${h}Z`,
+              grad(0, -4, 0, h, top, shade),
+            );
+            line([6, 4], [33, h - 5], 1, "#fff6db");
+          });
+        }
+      } else {
+        shape(
+          "M0 0 Q85 -26 177 -27 L135 14 L0 43Z",
+          grad(0, -23, 0, 42, top, shade),
+        );
+        for (let i = 1; i < 9; i++)
+          line([i * 17, -i * 3], [i * 15, 42 - i * 3], 2, "#152d4866");
+        if (lv === 4)
+          poly(
+            [
+              [144, -25],
+              [189, -57],
+              [172, -16],
+            ],
+            trim,
+          );
+      }
+      shape(
+        "M-2 -2 Q82 -35 177 -27 Q119 -22 104 -2 L-2 27Z",
+        grad(0, -28, 0, 27, top, lv === 3 ? "#213c53" : "#e8c39b"),
+      );
+      shape("M0 6 Q96 -28 177 -27 Q96 -19 0 15Z", trim);
+      shape("M0 0 Q77 -33 177 -27 Q100 -31 0 5Z", "#fff7db");
+    },
+    1,
+    flex,
+  );
+  shape("M0 -5 L79 -13 L80 29 L12 42Z", grad(0, -8, 0, 38, top, shade));
+  for (let i = 1; i <= 4; i++)
+    line([i * 16, -6], [i * 16, 39 - i * 2], 1.5, "#60462e66");
+  line([5, -4], [79, -10], 7, trim);
+  line([5, -7], [79, -13], 2, "#ffffea");
+  line([0, 9], [78, 3], 5, ink);
+  line([0, 8], [78, 2], 1, "#9bbcc5");
+  line([59, 5], [59, 18], 5, ink);
+  line([52, 18], [66, 18], 5, ink);
+}
+function pilot(f, air) {
+  const active = flight && (held || auto) && f.st > 0;
+  const phase = f.t * 10;
+  // Ease into and out of the stroke without changing flight physics.
+  const dt = Math.max(0, f.t - (f.poseTime ?? 0));
+  f.poseTime = f.t;
+  f.stroke =
+    (f.stroke ?? 0) +
+    (Number(Boolean(active)) - (f.stroke ?? 0)) * (1 - Math.exp(-dt * 14));
+  const rest = -0.1 + Math.sin(f.t * 2) * 0.025;
+  const swing = 0.33 * Math.sin(phase) - 0.025;
+  const angle = rest + (swing - rest) * f.stroke;
+  const flex = -0.045 + (0.045 + 0.115 * Math.sin(phase - 0.9)) * f.stroke;
+  for (let d of [-1, 1]) {
+    g.save();
+    g.scale(d, 1);
+    local(0, 0, () => airfoil(s.wing, flex), 1, angle);
+    // Map the grip from wing coordinates into body space.
+    const hand = [
+      59 * Math.cos(angle) - 18 * Math.sin(angle),
+      59 * Math.sin(angle) + 18 * Math.cos(angle),
+    ];
+    const shoulder = [15, 4],
+      elbow = joint(shoulder, hand, 30, 1);
+    limb(shoulder, elbow, 7 + s.chest * 0.024, 5);
+    limb(elbow, hand, 6, 4);
+    ellipse(...hand, 6, 6, skin);
+    for (let i = -3; i <= 3; i += 3)
+      line([hand[0] + i, hand[1] - 4], [hand[0] + i, hand[1]], 1.8, light);
+    const knee = [11 + air * 5, 64 - air * 10],
+      ankle = [12 + air * 7, 89 - air * 25];
+    limb([8, 40], knee, 10, 7, ink);
+    limb(knee, ankle, 7, 5, ink);
+    shoe(...ankle, 1);
+    g.restore();
+  }
+  shape(
+    "M-20 0 Q0 -10 20 0 L14 45 Q0 54 -14 45Z",
+    grad(-18, 0, 18, 0, "#152841", "#365978"),
+  );
+  for (let d of [-1, 1]) line([d * 15, 1], [d * 7, 38], 4, "#f18e32");
+  rect(-12, 5, 24, 30, "#112737");
+  poly(
+    [
+      [-10, 12],
+      [10, 12],
+      [-2, 25],
+      [-4, 21],
+      [3, 15],
+      [-8, 15],
+    ],
+    "#fff8d6",
+  );
+  ellipse(0, -13, 14, 16, ink);
+  shape(
+    "M-14 -10 Q-16 -31 0 -30 Q16 -30 14 -10 Q0 -17 -14 -10",
+    grad(-13, 0, 13, 0, "#e26123", "#ffe998"),
+  );
+  line([-2, -28], [-1, -17], 3, "#fffce4");
+}
+function sky(f) {
+  const bg = scenery[f.k];
+  if (bg.complete && bg.naturalWidth) g.drawImage(bg, 0, 0, 640, 360);
+  else coast(f.z, f.t);
+  if (f.k) runway(f);
+  else {
+    water(f);
+    launchDeck(f.z);
+  }
+  const air = f.k ? Math.min(1, f.h / 3) : Math.min(1, f.z / 9);
+  const ground = f.k ? 310 : 285 + Math.min(1, f.z / 10) * 46;
+  const y = f.k
+    ? 215 - 48 * (1 - Math.exp(-f.h / 8))
+    : 190 - 24 * air + (5 - f.h) * 20;
+  ellipse(320, ground, 65 - 35 * air, 8 - 3 * air, "#11223766");
+  local(
+    320,
+    y,
+    () => pilot(f, air),
+    1 - 0.17 * air,
+    air * Math.sin(f.t * 2) * 0.035,
+  );
+  g.save();
+  g.translate(flight ? 226 : 0, 0);
+  g.fillStyle = "#10253ed4";
+  g.beginPath();
+  g.roundRect(16, 15, 155, 46, 11);
+  g.fill();
+  rect(27, 27, 3, 22, "#ffb751");
+  label(f.k ? "高度" : "距離", 39, 44, 16, "#ffe1a5");
+  label((f.k ? f.h : f.z).toFixed(1) + " m", 82, 45, 19);
+  g.restore();
+}
+function draw() {
+  g.setTransform(2, 0, 0, 2, 0, 0);
+  let t = task ? task.t : performance.now() / 1000,
+    k = task?.k || "idle";
+  if (flight) return sky(flight);
+  if (k === "upgrade" || (!task && tab === 2)) return workshop(t);
+  if (!task && tab === 3) return sky({ k: 0, h: 5, z: 0, t, st: 100 });
+  gym(t);
+  let q = task ? t / task.a[3] : 0;
+  let p = (1 - Math.cos(q * 2 * Math.PI * (task?.a[4] ? task.n : 1))) / 2;
+  athlete(k, p, t);
+  rect(14, 29, 141, 32, "#153643dd");
+  label("¥ " + s.money.toLocaleString("ja-JP"), 26, 51, 18);
+  rect(486, 29, 140, 32, "#153643dd");
+  label("体力 " + s.energy + "   満腹 " + s.hunger, 496, 50, 14);
+  if (task) rect(0, 354, 640 * q, 6, "#ffcb65");
+}
+// Foot positions relative to the hip. During stance the foot travels
+// backwards at the speed of the belt. Swing uses a lifted recovery arc.
+function race(k, t, arm, leg, bulk) {
+  const run = k === "run",
+    push = !run && t < task.a[3] / 2;
+  const rate = run ? 1.45 : push ? 1.08 : 0.92;
+  const phase = (t * rate) % 1,
+    stance = run ? 0.36 : 0.5,
+    reach = run ? 37 : push ? 29 : 27;
+  const x = push ? 251 : 320,
+    y =
+      (push ? 218 : run ? 211 : 206) +
+      Math.cos((phase - stance / 2) * 4 * Math.PI) * (run ? 5 : 2);
+  const shoulder = [x + (push ? 59 : run ? 14 : 5), y - (push ? 48 : 76)];
+  const speed = (2 * reach * rate) / stance;
+  rect(140, 313, 360, 17, run ? ink : "#286959");
+  for (let i = 0; i < 9; i++)
+    rect(140 + ((i * 40 + 4000 - t * speed) % 360), 317, 13, 3, "#e0ddd0");
+  ellipse(x, 314, 78, 6, "#10273066");
+  if (run) {
+    line([464, 311], [453, 159], 8, ink);
+    line([453, 189], [409, 189], 7, ink);
+    line([433, 143], [463, 163], 10, ink);
+  } else {
+    rect(200, 27, 240, 34, ink);
+    label(
+      push ? "01 / 02     そり押し" : "02 / 02     ウェイト運び",
+      219,
+      50,
+      17,
+    );
+    if (push) {
+      rect(394, 302, 145, 11, ink);
+      for (let i = 0; i < 5; i++)
+        rect(426, 289 - i * 12, 84, 10, i % 2 ? ink : "#dd8042");
+      for (let u of [377, 391]) line([u, 134], [u + 28, 304], 7, ink);
+    }
+  }
+  function side(far) {
+    const u = (phase + (far ? 0.5 : 0)) % 1,
+      v = Math.max(0, (u - stance) / (1 - stance));
+    const arc = Math.sin(Math.PI * v);
+    let foot = [
+      x +
+        reach *
+          (v
+            ? -Math.cos(Math.PI * v) - 0.66 * Math.sin(2 * Math.PI * v)
+            : 1 - (2 * u) / stance),
+      307 -
+        arc * (run ? 51 : push ? 25 : 16) * (1 + 0.36 * Math.cos(Math.PI * v)),
+    ];
+    let hip = [x, y],
+      knee = joint(hip, foot, 54, -1);
+    limb(knee, foot, leg * 0.78, 5);
+    limb(hip, knee, leg, leg * 0.65);
+    limb(hip, [(x + knee[0]) / 2, (y + knee[1]) / 2], leg + 2, leg, ink);
+    local(...foot, () => shoe(0, 0, 1), 1, arc * (run ? 0.72 : 0.26));
+  }
+  function arms(far) {
+    let a = shoulder,
+      angle =
+        (far ? 1 : -1) * Math.cos(2 * Math.PI * (phase + 0.06)) * 0.75 - 0.12;
+    let el, b;
+    if (run) {
+      el = [a[0] + 36 * Math.sin(angle), a[1] + 36 * Math.cos(angle)];
+      b = [
+        el[0] + 34 * Math.cos(angle + 0.25),
+        el[1] - 34 * Math.sin(angle + 0.25),
+      ];
+    } else if (push) {
+      b = [(far ? 377 : 391) + 8, 183];
+      el = joint(a, b, 37, 1);
+    } else {
+      b = [
+        x +
+          (far ? 17 : -12) +
+          Math.sin(t * rate * 2 * Math.PI) * (far ? 4 : -4),
+        a[1] + 71,
+      ];
+      el = joint(a, b, 37, 1);
+      line([b[0] - 12, b[1] + 21], [b[0] - 8, b[1]], 5, ink);
+      line([b[0] + 12, b[1] + 21], [b[0] + 8, b[1]], 5, ink);
+      line([b[0] - 8, b[1]], [b[0] + 8, b[1]], 4, ink);
+      ellipse(b[0], b[1] + 30, 19, 17, ink);
+      ellipse(b[0], b[1] + 28, 12, 10, "#385667");
+    }
+    limb(a, el, arm, arm * 0.7);
+    limb(el, b, arm * 0.8, 4);
+    ellipse(...b, 5, 6, skin);
+  }
+  g.save();
+  g.globalAlpha = 0.92;
+  side(true);
+  arms(true);
+  g.restore();
+  limb([x, y], shoulder, 15 + bulk * 0.78, 16 + s.back * 0.055, ink);
+  line([x - 6, y - 9], [shoulder[0] - 6, shoulder[1] + 8], 3, "#58c2af");
+  limb(shoulder, [shoulder[0] + 6, shoulder[1] - 17], 8, 7);
+  head(shoulder[0] + 9, shoulder[1] - 28, true);
+  side(false);
+  arms(false);
+}

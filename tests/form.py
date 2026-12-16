@@ -10,7 +10,7 @@ Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=which('chromium'))
     page = browser.new_page()
-    for root in (Path('.'), Path('ver7')):
+    for root in (Path('.'), Path('ver7'), Path('test')):
         page.goto(f"http://127.0.0.1:{server.server_port}/{root}/index.html")
         count = page.evaluate("""() => {
           const sheet = document.createElement('canvas')
