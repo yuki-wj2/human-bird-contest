@@ -1,0 +1,269 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #eef3ef;
+  color: #162e35;
+  font:
+    15px system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+main {
+  max-width: 1080px;
+  margin: auto;
+  padding: 0 max(14px, env(safe-area-inset-right))
+    calc(20px + env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+}
+header,
+footer,
+.row,
+nav {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+header {
+  height: 76px;
+}
+h1 {
+  font-size: clamp(17px, 4.9vw, 24px);
+}
+small {
+  color: #147460;
+  font-weight: 800;
+}
+#day,
+.row b {
+  margin-left: auto;
+}
+#day {
+  letter-spacing: 0.08em;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(292px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+article,
+aside {
+  background: white;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 5px 22px #173d3610;
+  border: 1px solid #dae4df;
+}
+canvas {
+  display: block;
+  width: 100%;
+}
+#advice {
+  background: #14353e;
+  color: white;
+  padding: 13px 16px;
+  font-weight: 600;
+}
+#advice:before {
+  content: "“";
+  color: #ffcf6b;
+  font: bold 26px/12px Georgia;
+  margin-right: 7px;
+  vertical-align: middle;
+}
+#message {
+  padding: 10px 14px;
+  color: #466068;
+  font-size: 14px;
+  min-height: 40px;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  border: none;
+  border-radius: 12px;
+  min-height: 46px;
+  background: none;
+  font-weight: 700;
+}
+nav {
+  gap: 0;
+  border-block: 1px solid #dae4df;
+  padding: 4px;
+}
+nav:empty {
+  display: none;
+}
+nav button {
+  flex: 1;
+  white-space: nowrap;
+  padding: 2px;
+}
+nav button:nth-child(3) {
+  flex: 1.32;
+}
+button[aria-pressed="true"],
+#actions .flight-control {
+  background: #126956;
+  color: white;
+}
+#actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 12px;
+  gap: 9px;
+}
+#actions button {
+  background: #eaf4ef;
+  text-align: left;
+  padding: 12px;
+  color: #105946;
+  min-height: 64px;
+}
+#actions span {
+  display: block;
+  font-size: 12px;
+  margin-top: 5px;
+  font-weight: 500;
+}
+button:active {
+  filter: brightness(0.88);
+}
+button:disabled {
+  color: #647579 !important;
+  background: #f2f4f4 !important;
+  cursor: default;
+}
+.flight-control {
+  touch-action: none;
+}
+.entry,
+#actions button:only-child {
+  grid-column: 1/-1;
+}
+.entry {
+  padding: 6px;
+  border-bottom: 1px solid #dae4df;
+}
+aside {
+  padding: 20px;
+}
+.row {
+  margin: 10px 0 5px;
+}
+h2 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+hr {
+  border: none;
+  border-top: 1px solid #dae4df;
+  margin: 19px 0;
+}
+.track {
+  height: 7px;
+  border-radius: 8px;
+  background: #ebefee;
+  overflow: hidden;
+  display: flex;
+}
+.track i {
+  background: #16866f;
+}
+.track em {
+  background: #e6ad47;
+}
+.sub,
+footer,
+.entry {
+  font-size: 13px;
+  color: #526970;
+}
+footer {
+  justify-content: space-between;
+  padding: 8px;
+}
+@media (max-width: 810px) {
+  .layout {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  article,
+  aside {
+    width: 100%;
+  }
+  header {
+    height: 56px;
+    gap: 5px;
+  }
+  header svg {
+    width: 28px;
+  }
+  main {
+    max-width: 660px;
+  }
+  body {
+    font-size: 14px;
+  }
+  #actions {
+    padding: 8px;
+    gap: 6px;
+  }
+  #actions button {
+    padding: 8px;
+  }
+  #message,
+  #advice {
+    font-size: 13px;
+    padding: 9px;
+  }
+  aside {
+    padding: 14px;
+  }
+  nav {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  main {
+    padding-inline: 6px;
+  }
+  body,
+  nav {
+    font-size: 12px;
+  }
+}
+.ability {
+  margin-top: 16px;
+}
+.ability b {
+  color: #106753;
+  font-size: 17px;
+}
+.ability .track {
+  height: 10px;
+}
+.forecast {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 13px;
+  margin-top: 5px;
+  color: #526970;
+}
+.forecast span:first-child {
+  color: #116052;
+  font-weight: 600;
+}
+.tired {
+  color: #ab4219;
+  font-weight: 700;
+}
