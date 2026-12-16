@@ -277,12 +277,121 @@ function pullBar() {
       line([x + i, pullBarY - 4], [x + i, pullBarY + 1], 2, light);
   }
 }
+// The utensil tip drives the wrist, so contact is independent of arm size.
+function nutritionPose(drink, q) {
+  const cycle = drink ? q : (q * 4) % 1;
+  const ease = (a, b) => {
+    const u = Math.max(0, Math.min(1, (cycle - a) / (b - a)));
+    return u * u * (3 - 2 * u);
+  };
+  const lift = drink
+    ? ease(0.04, 0.34) - ease(0.75, 0.98)
+    : ease(0.17, 0.49) - ease(0.64, 0.94);
+  const sip = drink ? ease(0.34, 0.51) - ease(0.62, 0.75) : 0;
+  const tilt = drink ? -0.29 * sip : 0.16 * lift;
+  const face = [310 + lift * 3, 101];
+  const mouth = [
+    face[0] + 10 * Math.cos(tilt) - 9 * Math.sin(tilt),
+    face[1] + 10 * Math.sin(tilt) + 9 * Math.cos(tilt),
+  ];
+  const scoop = ease(0, 0.16) - ease(0.94, 1);
+  const base = drink
+    ? [349, 142]
+    : [340 - 10 * scoop, 177 + 6 * Math.sin(Math.PI * scoop)];
+  const tip = [
+    base[0] + (mouth[0] - base[0]) * lift + 9 * Math.sin(Math.PI * lift),
+    base[1] + (mouth[1] - base[1]) * lift,
+  ];
+  const angle = drink ? 1.48 - 1.1 * lift - 0.83 * sip : -0.33 + 0.45 * lift;
+  const length = drink ? 21 : 26;
+  const wrist = [
+    tip[0] + length * Math.cos(angle),
+    tip[1] + length * Math.sin(angle),
+  ];
+  const shoulder = [300 + 5 * lift, 130];
+  const elbow = joint(shoulder, wrist, 39, 1);
+  return { shoulder, elbow, wrist, tip, angle, face, tilt, mouth, cycle, lift };
+}
+function nutrition(drink, q, arm, leg, bulk) {
+  const { shoulder, elbow, wrist, tip, angle, face, tilt, cycle } =
+    nutritionPose(drink, q);
+  ellipse(323, 310, 102, 10, "#122d3655");
+  if (!drink) {
+    rect(242, 221, 81, 12, ink);
+    for (let x of [248, 306]) rect(x, 232, 8, 76, ink);
+    limb([287, 211], [351, 215], leg + 3, 10, ink);
+    limb([351, 215], [343, 300], leg * 0.8, 5);
+    shoe(343, 301, 1);
+  } else {
+    for (let d of [-1, 1]) {
+      let hip = [290 + d * 7, 201],
+        knee = [289 + d * 13, 252],
+        foot = [290 + d * 22, 301];
+      limb(knee, foot, leg * 0.8, 5);
+      limb(hip, knee, leg, 8);
+      limb(hip, [290 + d * 10, 230], leg + 2, leg, ink);
+      shoe(...foot, 1);
+    }
+  }
+  limb(
+    [290, drink ? 201 : 209],
+    shoulder,
+    17 + bulk * 0.8,
+    17 + s.back * 0.055,
+    ink,
+  );
+  line([281, 193], [shoulder[0] - 9, 140], 3, "#68c9c1");
+  limb(shoulder, [face[0] - 4, face[1] + 11], 8, 7);
+  local(...face, () => head(0, 0, true), 1, tilt);
+  if (!drink) {
+    rect(317, 193, 102, 10, "#ae764d");
+    for (let x of [322, 407]) rect(x, 203, 7, 103, ink);
+    ellipse(349, 186, 31, 7, "#fffdf0");
+    ellipse(349, 182, 24, 6, "#d68832");
+    for (
+      let i = Math.min(4, Math.floor(q * 4 + (cycle > 0.15 ? 1 : 0)));
+      i < 4;
+      i++
+    )
+      ellipse(332 + i * 10, 179, 6, 4, i % 2 ? "#6a983c" : "#ffd873");
+  }
+  limb(shoulder, elbow, arm, arm * 0.7);
+  limb(elbow, wrist, arm * 0.8, 4);
+  local(
+    ...tip,
+    () => {
+      if (drink) {
+        rect(0, -2, 8, 4, ink);
+        rect(7, -9, 5, 18, ink);
+        rect(12, -8, 21, 16, grad(0, -8, 0, 8, "#a4f2ef", "#087987"));
+        rect(28, -7, 2, 14, "#d3ffff");
+      } else {
+        line([4, 0], [31, 0], 3, "#b6cbd6");
+        ellipse(3, 0, 6, 2.4, "#eaf3f7");
+        if (cycle > 0.1 && cycle < 0.53) ellipse(4, -3, 5, 3, "#ffbc42");
+      }
+    },
+    1,
+    angle,
+  );
+  ellipse(...wrist, 6, 6, skin);
+  for (let i = -1; i <= 1; i++)
+    line(
+      [wrist[0] - 3, wrist[1] + i * 3],
+      [wrist[0] + 3, wrist[1] + i * 3],
+      2,
+      light,
+    );
+}
+
 function athlete(k, p, t) {
   let bulk = s.type === "heavy" ? Math.max(0, 14 - s.fat * 0.18) : 0;
   let shoulder = 19 + s.back * 0.16 + bulk * 0.7,
     waist = 14 + bulk * 1.45 + s.legs * 0.04,
     arm = 5 + s.chest * 0.063 + s.back * 0.02 + bulk * 0.32,
     leg = 8 + s.legs * 0.09 + bulk * 0.48;
+  if (k === "meal" || k === "protein")
+    return nutrition(k === "protein", t / task.a[3], arm, leg, bulk);
   if (k === "run" || k === "event") return race(k, t, arm, leg, bulk);
   let squat = k === "squat",
     pull = k === "pull",
@@ -380,30 +489,17 @@ function athlete(k, p, t) {
     if (pull) b = [320 + d * 53, pullBarY];
     if (squat) b = [x + d * 56, y + 3];
     if (k === "work") b = [x + d * 34, y + 54];
-    if ((k === "meal" || k === "protein") && d === 1)
-      b = [x + 27 - 21 * p, y + 35 - p * 55];
     let el = joint(a, b, 37, squat || pull ? d : -d);
     limb(a, el, arm, arm * 0.68);
     limb(el, b, arm * 0.78, 4);
     ellipse(...a, arm * 1.04, arm * 1.2, skin);
     if (!pull) ellipse(...b, 5, 7, skin);
-    if (d === 1 && k === "protein") {
-      rect(b[0] - 6, b[1] - 12, 14, 21, "#53bfc2");
-      rect(b[0] - 7, b[1] - 15, 16, 5, ink);
-    }
-    if (d === 1 && k === "meal") line(b, [b[0] - 11, b[1] - 5], 3, "white");
   }
   if (pull) pullBar();
   if (squat) bar(x, y + 3, 92);
   if (k === "work") {
     rect(x - 32, y + 23, 64, 46, "#ba8651");
     rect(x - 5, y + 23, 10, 46, "#e2bb85");
-  }
-  if (k === "meal") {
-    rect(221, 251, 197, 11, "#bf8958");
-    for (let u of [235, 392]) rect(u, 262, 8, 58, ink);
-    ellipse(330, 243, 31, 8, "white");
-    ellipse(330, 240, 21, 7, "#edaf45");
   }
 }
 function wings(lv, u, flap) {
@@ -615,12 +711,7 @@ function draw() {
   if (!task && tab === 3) return sky({ k: 0, h: 5, z: 0, t, st: 100 });
   gym(t);
   let q = task ? t / task.a[3] : 0;
-  let p =
-    (1 -
-      Math.cos(
-        q * 2 * Math.PI * (task?.a[4] ? task.n : k === "meal" ? 4 : 1),
-      )) /
-    2;
+  let p = (1 - Math.cos(q * 2 * Math.PI * (task?.a[4] ? task.n : 1))) / 2;
   athlete(k, p, t);
   rect(14, 29, 141, 32, "#153643dd");
   label("¥ " + s.money.toLocaleString("ja-JP"), 26, 51, 18);
