@@ -1,10 +1,10 @@
-// V7.2 preview fixes under /ver7/: flight prize tiers, gradual takeoff,
+// V7.2 preview fixes under /test/: flight prize tiers, gradual takeoff,
 // clamping of damaged saves and removal of the income/expense list.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
-const source = require("node:fs").readFileSync("ver7/js/game.js", "utf8");
-const saveKey = "human-bird-ver7-preview";
+const source = require("node:fs").readFileSync("test/js/game.js", "utf8");
+const saveKey = "human-bird-test";
 function game(data, store = new Map()) {
   if (data) store.set(saveKey, JSON.stringify(data));
   const created = [];

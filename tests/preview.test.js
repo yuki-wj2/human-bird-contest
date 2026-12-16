@@ -1,15 +1,16 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
-// The preview under /ver7/ uses the V7.2 prize tiers (glide 75/110/150/200m),
+// The preview under /test/ uses the V7.2 prize tiers (glide 75/110/150/200m),
 // so the same flights earn fewer glide prizes there than in production.
 for (const [file, saveKey, expected] of [
   ["js/game.js", "human-bird-v4", { glidePrizes: 2, glideMoney: 4500 }],
   [
     "ver7/js/game.js",
     "human-bird-ver7-preview",
-    { glidePrizes: 1, glideMoney: 3500 },
+    { glidePrizes: 2, glideMoney: 4500 },
   ],
+  ["test/js/game.js", "human-bird-test", { glidePrizes: 1, glideMoney: 3500 }],
 ]) {
   require("node:test").describe(file, () => {
     const source = require("node:fs").readFileSync(file, "utf8");

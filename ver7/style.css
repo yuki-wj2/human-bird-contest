@@ -144,8 +144,13 @@ button:disabled {
 .flight-control {
   touch-action: none;
 }
+.entry,
 #actions button:only-child {
   grid-column: 1/-1;
+}
+.entry {
+  padding: 6px;
+  border-bottom: 1px solid #dae4df;
 }
 aside {
   padding: 20px;
@@ -176,7 +181,8 @@ hr {
   background: #e6ad47;
 }
 .sub,
-footer {
+footer,
+.entry {
   font-size: 13px;
   color: #526970;
 }
