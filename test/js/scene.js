@@ -400,6 +400,7 @@ const art = {
   protein: { ax: 103.34, ay: 490.6, s: 0.5 },
   meal: { ax: 85.48, ay: 494.29, s: 0.5, frames: 9, fw: 166, fh: 500 },
   run: { ax: 209.6, ay: 479.72, s: 0.5, frames: 2, fw: 384, fh: 482 },
+  work: { ax: 83, ay: 493, s: 0.5, frames: 14, fw: 166, fh: 493 },
 };
 for (const name in art) {
   art[name].im = new Image();
@@ -501,6 +502,14 @@ function painted(k, p, t) {
     line([433, 143], [463, 163], 10, ink);
     const bounce = 3 * Math.abs(Math.sin(2 * Math.PI * phase));
     paint("run", 325, 312 - bounce, 1, Math.floor(phase * 2));
+    return true;
+  }
+  // Part-time job: a looping walk with a box at 12 frames per second, drifting
+  // slowly from side to side across the floor.
+  if (k === "work" && ready("work")) {
+    const x = 320 + Math.sin(t * 1.5) * 30;
+    ellipse(x, 316, 54, 8, "#081b2a66");
+    paint("work", x, 316, 1, Math.floor(t * 12) % art.work.frames);
     return true;
   }
   return false;
