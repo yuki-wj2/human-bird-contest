@@ -388,6 +388,8 @@ function nutrition(drink, q, arm, leg, bulk) {
 // Painted figures (test/art/athlete-<name>.webp), made by the asset script:
 // ax/ay is the anchor in image pixels, s the canvas scale, and a sheet of
 // frames sets frames/fw/fh. A pose whose images have not loaded is drawn.
+// Bump when any athlete image changes, so browsers do not keep an old one.
+const artVersion = 1;
 const art = {
   idle: { ax: 85.18, ay: 490.6, s: 0.5 },
   "idle-muscular": { ax: 85.18, ay: 490.6, s: 0.5 },
@@ -404,7 +406,7 @@ const art = {
 };
 for (const name in art) {
   art[name].im = new Image();
-  art[name].im.src = "art/athlete-" + name + ".webp";
+  art[name].im.src = "art/athlete-" + name + ".webp?v=" + artVersion;
 }
 const ready = (...names) =>
   names.every((n) => art[n].im.complete && art[n].im.naturalWidth);
@@ -427,14 +429,13 @@ function paint(name, x, y, alpha = 1, frame = 0) {
   );
   g.restore();
 }
-// Two key frames: the nearer one is drawn solid and the other fades over it
-// through the middle of the movement.
+// Two key frames crossfade through the middle of the movement. The first is
+// drawn under the second, fading out as the second fades in, so the picture
+// moves one way only (no jump back at the midpoint).
 function mix(first, second, p, x, y) {
   const t = Math.min(1, Math.max(0, (p - 0.44) / 0.12));
-  const [base, over, o] =
-    t < 0.5 ? [first, second, t * 2] : [second, first, (1 - t) * 2];
-  paint(base, x, y);
-  if (o > 0) paint(over, x, y, o);
+  if (t < 1) paint(first, x, y, Math.min(1, 2 - 2 * t));
+  if (t > 0) paint(second, x, y, Math.min(1, 2 * t));
 }
 // The muscular build shows from an average chest/back/legs level of 50.
 function painted(k, p, t) {

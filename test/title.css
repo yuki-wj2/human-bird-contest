@@ -400,9 +400,50 @@
     left: 91%;
   }
 }
+/* 幅の狭いスマホ: タイトルの右端が切れないよう文字を小さくする */
+@media (max-width: 370px) {
+  #title h1 {
+    font-size: 44px;
+  }
+}
+/* 横向きのスマホなど高さが低い画面: メニューを右側の縦中央に置き、上下にはみ出さないようにする */
+@media (max-height: 500px) and (orientation: landscape) {
+  #title .title-block {
+    top: 6vh;
+    max-width: 56vw;
+  }
+  #title h1 {
+    font-size: clamp(36px, 8vh, 48px);
+  }
+  #title .lede {
+    margin-top: 12px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  #title .menu {
+    left: auto;
+    right: 4vw;
+    top: 50%;
+    bottom: auto;
+    width: 220px;
+    gap: 8px;
+    transform: translateY(-50%);
+  }
+  #title .menu button {
+    padding: 9px 16px;
+  }
+  #title .version {
+    bottom: 10px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   #title .flyer {
     animation: none;
     offset-distance: 100%;
   }
+}
+
+/* 見出しはフォーカスの置き場所としてだけ使うので枠は出さない */
+#title .help-card h2:focus {
+  outline: none;
 }

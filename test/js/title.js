@@ -7,6 +7,8 @@
     start = document.getElementById("title-start"),
     howto = document.getElementById("title-howto"),
     help = document.getElementById("title-help"),
+    menu = title.querySelector(".menu"),
+    helpHeading = help.querySelector("h2"),
     helpBack = document.getElementById("title-help-back");
 
   // game.js と同じく、開発版のセーブがなければ正式版のセーブを読み込む
@@ -23,6 +25,8 @@
   const close = () => {
     title.hidden = true;
     main.inert = false;
+    // フォーカスがタイトルと一緒に消えないよう、ゲームの最初の操作へ移す
+    main.querySelector("button")?.focus();
   };
 
   const saved = hasSave();
@@ -51,7 +55,9 @@
 
   const showHelp = (open) => {
     help.hidden = !open;
-    (open ? helpBack : howto).focus();
+    // 遊び方を開いている間は、裏のメニューに手が届かないようにする
+    menu.inert = open;
+    (open ? helpHeading : howto).focus();
   };
   howto.onclick = () => showHelp(true);
   helpBack.onclick = () => showHelp(false);
