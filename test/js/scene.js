@@ -266,16 +266,17 @@ function benchPress(p, arm, bulk) {
     ellipse(0, 0, 3, 3, ink);
   });
 }
-const pullBarY = 80;
-function pullBar() {
+const pullBarY = 72;
+function pullBar(hands = true) {
   line([204, pullBarY], [436, pullBarY], 7, ink);
   line([204, pullBarY - 2], [436, pullBarY - 2], 1, "#91abb7");
-  for (let d of [-1, 1]) {
-    const x = 320 + d * 53;
-    ellipse(x, pullBarY, 7, 6, skin);
-    for (let i = -4; i <= 5; i += 3)
-      line([x + i, pullBarY - 4], [x + i, pullBarY + 1], 2, light);
-  }
+  if (hands)
+    for (let d of [-1, 1]) {
+      const x = 320 + d * 53;
+      ellipse(x, pullBarY, 7, 6, skin);
+      for (let i = -4; i <= 5; i += 3)
+        line([x + i, pullBarY - 4], [x + i, pullBarY + 1], 2, light);
+    }
 }
 // The utensil tip drives the wrist, so contact is independent of arm size.
 function nutritionPose(drink, q) {
@@ -384,28 +385,86 @@ function nutrition(drink, q, arm, leg, bulk) {
     );
 }
 
-// Painted figures (test/art/athlete-<pose>.webp) replace the drawn athlete
-// for poses that have one. Until an image loads, the drawn athlete is used.
-const figures = {};
-function figure(pose) {
-  let im = figures[pose];
-  if (!im) {
-    im = figures[pose] = new Image();
-    im.src = "art/athlete-" + pose + ".webp";
+// Painted figures (test/art/athlete-<name>.webp), made by the asset script:
+// ax/ay is the anchor in image pixels, s the canvas scale, and a sheet of
+// frames sets frames/fw/fh. A pose whose images have not loaded is drawn.
+const art = {
+  idle: { ax: 85.18, ay: 490.6, s: 0.5 },
+  "idle-muscular": { ax: 85.18, ay: 490.6, s: 0.5 },
+  "pull-1": { ax: 87.97, ay: 0.23, s: 0.5 },
+  "pull-2": { ax: 89.84, ay: 65.4, s: 0.5 },
+  squat: { ax: 180, ay: 592, s: 0.41, frames: 16, fw: 360, fh: 594 },
+  "bench-1": { ax: 340.87, ay: 430.95, s: 0.5 },
+  "bench-2": { ax: 340.87, ay: 430.95, s: 0.5 },
+};
+for (const name in art) {
+  art[name].im = new Image();
+  art[name].im.src = "art/athlete-" + name + ".webp";
+}
+const ready = (...names) =>
+  names.every((n) => art[n].im.complete && art[n].im.naturalWidth);
+function paint(name, x, y, alpha = 1, frame = 0) {
+  const a = art[name],
+    fw = a.fw || a.im.naturalWidth,
+    fh = a.fh || a.im.naturalHeight;
+  g.save();
+  g.globalAlpha *= alpha;
+  g.drawImage(
+    a.im,
+    frame * fw,
+    0,
+    fw,
+    fh,
+    x - a.ax * a.s,
+    y - a.ay * a.s,
+    fw * a.s,
+    fh * a.s,
+  );
+  g.restore();
+}
+// Two key frames: the nearer one is drawn solid and the other fades over it
+// through the middle of the movement.
+function mix(first, second, p, x, y) {
+  const t = Math.min(1, Math.max(0, (p - 0.44) / 0.12));
+  const [base, over, o] =
+    t < 0.5 ? [first, second, t * 2] : [second, first, (1 - t) * 2];
+  paint(base, x, y);
+  if (o > 0) paint(over, x, y, o);
+}
+// The muscular build shows from an average chest/back/legs level of 50.
+function painted(k, p) {
+  if (k === "idle" && ready("idle")) {
+    const m = (s.chest + s.back + s.legs) / 3;
+    ellipse(320, 316, 58, 8, "#081b2a66");
+    paint(
+      m >= 50 && ready("idle-muscular") ? "idle-muscular" : "idle",
+      320,
+      316,
+    );
+    return true;
   }
-  return im.complete && im.naturalWidth ? im : null;
+  if (k === "pull" && ready("pull-1", "pull-2")) {
+    for (let x of [216, 424])
+      rect(x, pullBarY - 5, 8, 315 - (pullBarY - 5), ink);
+    ellipse(320, 318, 50, 7, "#081b2a44");
+    mix("pull-1", "pull-2", p, 320, pullBarY - 6);
+    pullBar(false);
+    return true;
+  }
+  if (k === "squat" && ready("squat")) {
+    ellipse(320, 316, 66, 8, "#081b2a66");
+    paint("squat", 320, 316, 1, Math.round(p * (art.squat.frames - 1)));
+    return true;
+  }
+  if (k === "bench" && ready("bench-1", "bench-2")) {
+    ellipse(320, 318, 150, 9, "#081b2a66");
+    mix("bench-1", "bench-2", p, 320, 316);
+    return true;
+  }
+  return false;
 }
 function athlete(k, p, t) {
-  if (k === "idle") {
-    const im = figure("idle");
-    if (im) {
-      const h = 246,
-        w = (h * im.naturalWidth) / im.naturalHeight;
-      ellipse(320, 314, 58, 8, "#081b2a66");
-      g.drawImage(im, 320 - w / 2, 316 - h, w, h);
-      return;
-    }
-  }
+  if (painted(k, p)) return;
   let bulk = s.type === "heavy" ? Math.max(0, 14 - s.fat * 0.18) : 0;
   let shoulder = 19 + s.back * 0.16 + bulk * 0.7,
     waist = 14 + bulk * 1.45 + s.legs * 0.04,
