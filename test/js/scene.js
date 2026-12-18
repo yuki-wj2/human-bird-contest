@@ -449,15 +449,28 @@ function athlete(k, p, t) {
     x = X;
   limb([x, y - 19], [x, y + 2], 8, 9);
   let r = shoulder,
-    w = waist;
+    w = waist,
+    h = Y - y,
+    strap = r * 0.58,
+    pit = 15 + arm * 0.8;
+  // The shoulder joint sits inside the outline so the deltoid can cap it.
+  const socket = (d) => [x + d * (r - arm * 0.5), y + 5 + arm * 0.15];
   local(x, y, () => {
-    let h = Y - y;
+    // Bare trapezius and shoulders between the neck and the arms.
+    shape(
+      `M${-r + 1} 7 Q${-r * 0.6} -8 -7 -13 L7 -13 Q${r * 0.6} -8 ${r - 1} 7 L${r - 3} ${pit} L${-r + 3} ${pit}Z`,
+      grad(0, -13, 0, pit, light, skin),
+    );
+    // Tank top with armholes, so the shoulders are not covered.
+    let top = new Path2D(
+      `M${-strap} -3 L-9 -5 Q0 9 9 -5 L${strap} -3 Q${strap + 1} ${pit * 0.7} ${r - 3} ${pit} Q${w + bulk} 45 ${w} ${h} L${-w} ${h} Q${-w - bulk} 42 ${-r + 3} ${pit} Q${-strap - 1} ${pit * 0.7} ${-strap} -3Z`,
+    );
     let cloth = grad(-r, 0, r, 8, "#35667a", "#0c263c");
     cloth.addColorStop(0.48, "#1d475c");
-    shape(
-      `M${-r} 0 L-9 -5 Q0 9 9 -5 L${r} 0 Q${w + bulk} 45 ${w} ${h} L${-w} ${h} Q${-w - bulk} 42 ${-r} 0`,
-      cloth,
-    );
+    g.fillStyle = cloth;
+    g.fill(top);
+    g.save();
+    g.clip(top);
     for (let d of [-1, 1]) {
       g.save();
       g.scale(d, 1);
@@ -465,7 +478,13 @@ function athlete(k, p, t) {
         `M2 10 Q${r} -3 ${r - 2} 12 Q${r} ${25 + s.chest * 0.115} 2 ${23 + s.chest * 0.1}Z`,
         grad(0, 7, 0, 33, "#427389", "#123145"),
       );
-      line([r - 4, 2], [r - 6, 12], 3, "#f6bf5e");
+      g.restore();
+    }
+    g.restore();
+    for (let d of [-1, 1]) {
+      g.save();
+      g.scale(d, 1);
+      line([strap, -2], [strap + 2, pit * 0.55], 2.5, "#f6bf5e");
       line([w - 3, h - 5], [w - 4, h - 24], 2, "#56b6b2");
       g.restore();
     }
@@ -484,7 +503,7 @@ function athlete(k, p, t) {
   });
   head(x, y - 30);
   for (let d of [-1, 1]) {
-    let a = [x + d * r, y + 4],
+    let a = socket(d),
       b = [x + d * (Math.max(w, r) + 6), y + 76];
     if (pull) b = [320 + d * 53, pullBarY];
     if (squat) b = [x + d * 56, y + 3];
@@ -492,7 +511,7 @@ function athlete(k, p, t) {
     let el = joint(a, b, 37, squat || pull ? d : -d);
     limb(a, el, arm, arm * 0.68);
     limb(el, b, arm * 0.78, 4);
-    ellipse(...a, arm * 1.04, arm * 1.2, skin);
+    deltoid(a, el, arm);
     if (!pull) ellipse(...b, 5, 7, skin);
   }
   if (pull) pullBar();
@@ -501,6 +520,19 @@ function athlete(k, p, t) {
     rect(x - 32, y + 23, 64, 46, "#ba8651");
     rect(x - 5, y + 23, 10, 46, "#e2bb85");
   }
+}
+// The deltoid wraps the top of the upper arm and tapers into it about halfway
+// to the elbow, so the shoulder reads as one joint at any arm angle.
+function deltoid(a, el, arm) {
+  let dx = el[0] - a[0],
+    dy = el[1] - a[1],
+    l = Math.hypot(dx, dy) || 1;
+  limb(
+    [a[0] - (dx / l) * arm * 0.2, a[1] - (dy / l) * arm * 0.2],
+    [a[0] + dx * 0.5, a[1] + dy * 0.5],
+    arm * 1.08,
+    arm * 0.66,
+  );
 }
 function wings(lv, u, flap) {
   let color = ["", "#d29a58", "#3cb7bb", "#355476", "#f6a938"][lv];
