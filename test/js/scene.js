@@ -396,6 +396,7 @@ const art = {
   squat: { ax: 180, ay: 592, s: 0.41, frames: 16, fw: 360, fh: 594 },
   "bench-1": { ax: 340.87, ay: 430.95, s: 0.5 },
   "bench-2": { ax: 340.87, ay: 430.95, s: 0.5 },
+  sleep: { ax: 369.47, ay: 318.34, s: 0.5 },
 };
 for (const name in art) {
   art[name].im = new Image();
@@ -432,7 +433,7 @@ function mix(first, second, p, x, y) {
   if (o > 0) paint(over, x, y, o);
 }
 // The muscular build shows from an average chest/back/legs level of 50.
-function painted(k, p) {
+function painted(k, p, t) {
   if (k === "idle" && ready("idle")) {
     const m = (s.chest + s.back + s.legs) / 3;
     ellipse(320, 316, 58, 8, "#081b2a66");
@@ -461,10 +462,16 @@ function painted(k, p) {
     mix("bench-1", "bench-2", p, 320, 316);
     return true;
   }
+  if (k === "sleep" && ready("sleep")) {
+    ellipse(320, 318, 170, 9, "#081b2a66");
+    paint("sleep", 320, 316);
+    label("Z  z  z", 400, 120 + Math.sin(t * 2) * 6, 20);
+    return true;
+  }
   return false;
 }
 function athlete(k, p, t) {
-  if (painted(k, p)) return;
+  if (painted(k, p, t)) return;
   let bulk = s.type === "heavy" ? Math.max(0, 14 - s.fat * 0.18) : 0;
   let shoulder = 19 + s.back * 0.16 + bulk * 0.7,
     waist = 14 + bulk * 1.45 + s.legs * 0.04,
