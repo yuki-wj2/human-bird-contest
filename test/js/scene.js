@@ -397,6 +397,7 @@ const art = {
   "bench-1": { ax: 340.87, ay: 430.95, s: 0.5 },
   "bench-2": { ax: 340.87, ay: 430.95, s: 0.5 },
   sleep: { ax: 369.47, ay: 318.34, s: 0.5 },
+  protein: { ax: 103.34, ay: 490.6, s: 0.5 },
 };
 for (const name in art) {
   art[name].im = new Image();
@@ -466,6 +467,11 @@ function painted(k, p, t) {
     ellipse(320, 318, 170, 9, "#081b2a66");
     paint("sleep", 320, 316);
     label("Z  z  z", 400, 120 + Math.sin(t * 2) * 6, 20);
+    return true;
+  }
+  if (k === "protein" && ready("protein")) {
+    ellipse(320, 316, 58, 8, "#081b2a66");
+    paint("protein", 320, 316);
     return true;
   }
   return false;
