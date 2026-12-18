@@ -399,6 +399,7 @@ const art = {
   sleep: { ax: 369.47, ay: 318.34, s: 0.5 },
   protein: { ax: 103.34, ay: 490.6, s: 0.5 },
   meal: { ax: 85.48, ay: 494.29, s: 0.5, frames: 9, fw: 166, fh: 500 },
+  run: { ax: 209.6, ay: 479.72, s: 0.5, frames: 2, fw: 384, fh: 482 },
 };
 for (const name in art) {
   art[name].im = new Image();
@@ -483,6 +484,23 @@ function painted(k, p, t) {
       i = Math.floor(t * 10) % (2 * n - 2);
     ellipse(320, 316, 58, 8, "#081b2a66");
     paint("meal", 320, 316, 1, i < n ? i : 2 * n - 2 - i);
+    return true;
+  }
+  // Treadmill run: the same belt and frame as the drawn runner, with the two
+  // stride images alternating twice per cycle and a small bounce in flight.
+  if (k === "run" && ready("run")) {
+    const rate = 1.45,
+      phase = (t * rate) % 1,
+      speed = (2 * 37 * rate) / 0.36;
+    rect(140, 313, 360, 17, ink);
+    for (let i = 0; i < 9; i++)
+      rect(140 + ((i * 40 + 4000 - t * speed) % 360), 317, 13, 3, "#e0ddd0");
+    ellipse(325, 314, 70, 6, "#10273066");
+    line([464, 311], [453, 159], 8, ink);
+    line([453, 189], [409, 189], 7, ink);
+    line([433, 143], [463, 163], 10, ink);
+    const bounce = 3 * Math.abs(Math.sin(2 * Math.PI * phase));
+    paint("run", 325, 312 - bounce, 1, Math.floor(phase * 2));
     return true;
   }
   return false;
