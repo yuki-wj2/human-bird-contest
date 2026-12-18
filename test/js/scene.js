@@ -475,10 +475,14 @@ function painted(k, p, t) {
     paint("protein", 320, 316);
     return true;
   }
-  // The meal loops its frames at 10 per second.
+  // The meal plays its frames forward then back at 10 per second. Its source
+  // is not a loop (the figure slowly grows and the chopsticks only rise), so
+  // jumping from the last frame to the first would flash.
   if (k === "meal" && ready("meal")) {
+    const n = art.meal.frames,
+      i = Math.floor(t * 10) % (2 * n - 2);
     ellipse(320, 316, 58, 8, "#081b2a66");
-    paint("meal", 320, 316, 1, Math.floor(t * 10) % art.meal.frames);
+    paint("meal", 320, 316, 1, i < n ? i : 2 * n - 2 - i);
     return true;
   }
   return false;
