@@ -384,7 +384,28 @@ function nutrition(drink, q, arm, leg, bulk) {
     );
 }
 
+// Painted figures (test/art/athlete-<pose>.webp) replace the drawn athlete
+// for poses that have one. Until an image loads, the drawn athlete is used.
+const figures = {};
+function figure(pose) {
+  let im = figures[pose];
+  if (!im) {
+    im = figures[pose] = new Image();
+    im.src = "art/athlete-" + pose + ".webp";
+  }
+  return im.complete && im.naturalWidth ? im : null;
+}
 function athlete(k, p, t) {
+  if (k === "idle") {
+    const im = figure("idle");
+    if (im) {
+      const h = 246,
+        w = (h * im.naturalWidth) / im.naturalHeight;
+      ellipse(320, 314, 58, 8, "#081b2a66");
+      g.drawImage(im, 320 - w / 2, 316 - h, w, h);
+      return;
+    }
+  }
   let bulk = s.type === "heavy" ? Math.max(0, 14 - s.fat * 0.18) : 0;
   let shoulder = 19 + s.back * 0.16 + bulk * 0.7,
     waist = 14 + bulk * 1.45 + s.legs * 0.04,
