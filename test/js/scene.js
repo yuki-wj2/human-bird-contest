@@ -398,7 +398,7 @@ const art = {
   "bench-2": { ax: 340.87, ay: 430.95, s: 0.5 },
   sleep: { ax: 369.47, ay: 318.34, s: 0.5 },
   protein: { ax: 103.34, ay: 490.6, s: 0.5 },
-  meal: { ax: 94.04, ay: 501.89, s: 0.5 },
+  meal: { ax: 85.48, ay: 494.29, s: 0.5, frames: 9, fw: 166, fh: 500 },
 };
 for (const name in art) {
   art[name].im = new Image();
@@ -470,9 +470,15 @@ function painted(k, p, t) {
     label("Z  z  z", 400, 120 + Math.sin(t * 2) * 6, 20);
     return true;
   }
-  if ((k === "protein" || k === "meal") && ready(k)) {
+  if (k === "protein" && ready("protein")) {
     ellipse(320, 316, 58, 8, "#081b2a66");
-    paint(k, 320, 316);
+    paint("protein", 320, 316);
+    return true;
+  }
+  // The meal loops its frames at 10 per second.
+  if (k === "meal" && ready("meal")) {
+    ellipse(320, 316, 58, 8, "#081b2a66");
+    paint("meal", 320, 316, 1, Math.floor(t * 10) % art.meal.frames);
     return true;
   }
   return false;
