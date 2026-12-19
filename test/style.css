@@ -147,6 +147,47 @@ button:disabled {
 #actions button:only-child {
   grid-column: 1/-1;
 }
+#actions button.cup {
+  background: #fff3d6;
+  color: #6b4300;
+}
+#actions .ranking {
+  grid-column: 1/-1;
+  background: #f6faf8;
+  border: 1px solid #d5e6de;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: #23423b;
+}
+#actions .ranking p {
+  margin: 6px 0 0;
+}
+#actions .ranking ol {
+  margin: 6px 0 0;
+  padding-left: 1.8em;
+}
+#actions .ranking li {
+  padding: 3px 4px;
+  border-bottom: 1px solid #e3eee9;
+}
+#actions .ranking li:nth-child(-n + 3)::marker {
+  color: #b07800;
+  font-weight: 700;
+}
+#actions .ranking li span {
+  display: inline;
+  font-size: inherit;
+  margin: 0;
+}
+#actions .ranking li b {
+  float: right;
+}
+#actions .ranking li.me {
+  background: #ffe9b8;
+  font-weight: 700;
+  border-radius: 6px;
+}
 #actions button.evolve {
   grid-column: 1/-1;
   background: linear-gradient(90deg, #e2321b, #ff9b2e, #ffd34d);

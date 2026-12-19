@@ -26,6 +26,11 @@ const fresh = () => ({
   prizes: [0, 0],
   birdfood: 0,
   phoenix: false,
+  feed: 0,
+  rewards: 0,
+  cup: null,
+  cupBest: [0, 0],
+  cupWins: 0,
 });
 let tab = 0,
   task = null,
@@ -196,6 +201,26 @@ function migrate() {
   // Saves from before Ver.7.4 have no bird food count or phoenix flag.
   s.birdfood = Math.floor(s.birdfood);
   s.phoenix = s.phoenix === true;
+  // Saves from before Ver.7.6 have no flight rewards or flight cup.
+  s.feed = Math.min(99, Math.floor(s.feed));
+  s.rewards = Math.min(rewardLimit, Math.floor(s.rewards));
+  s.cupWins = Math.floor(s.cupWins);
+  if (!Number.isInteger(s.cupDay) || s.cupDay > s.day) delete s.cupDay;
+  const cup = s.cup;
+  s.cup =
+    cup &&
+    Number.isInteger(cup.day) &&
+    cup.day >= 1 &&
+    cup.day <= s.day &&
+    (cup.k === 0 || cup.k === 1) &&
+    Number.isFinite(cup.v) &&
+    cup.v >= 0
+      ? { day: cup.day, k: cup.k, v: cup.v }
+      : null;
+  s.cupBest = [0, 1].map((i) => {
+    const r = Math.floor(Number(s.cupBest?.[i]) || 0);
+    return r >= 1 && r <= rivals.length + 1 ? r : 0;
+  });
   delete s.ledger;
   s.prizes = [s.glide, s.lift].map((record, i) =>
     Math.max(
@@ -212,6 +237,70 @@ function migrate() {
       Math.round(cap(Number(s.pending[p]) || 0)),
     );
   }
+}
+// Flight rewards (Ver.7.6): every glide of 50m or more and every takeoff of
+// 1m or more pays money by distance or height, and long flights also give
+// bird food. Up to 3 flights a day are rewarded; the counter resets on sleep.
+const rewardLimit = 3;
+function flightReward(k, v) {
+  const money = k
+    ? v >= 1
+      ? Math.floor(v) * 100
+      : 0
+    : v >= 50
+      ? Math.floor(v / 10) * 50
+      : 0;
+  const feed = k ? (v >= 20 ? 2 : v >= 5 ? 1 : 0) : v >= 200 ? 2 : v >= 110 ? 1 : 0;
+  return { money, feed };
+}
+// Flight cup (Ver.7.6): once a day, one division, against 9 made-up rivals.
+// Rival results come from the day and division, so a day's field is fixed.
+const rivals = [
+  ["ハヤブサ高橋", 0.97],
+  ["スカイ佐藤", 0.88],
+  ["カモメ鈴木", 0.78],
+  ["ツバメ田中", 0.68],
+  ["トビ伊藤", 0.57],
+  ["ムササビ渡辺", 0.46],
+  ["ペンギン中村", 0.35],
+  ["ダチョウ小林", 0.24],
+  ["ニワトリ加藤", 0.12],
+];
+const cupFee = 300,
+  cupPrizes = [
+    [3000, 3],
+    [1500, 2],
+    [800, 1],
+    [300, 0],
+    [300, 0],
+  ];
+const cupNames = ["滑空部門", "自力羽ばたき部門"];
+function random(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function rivalResults(day, k) {
+  const r = random(day * 2 + k + 7919);
+  return rivals.map(([name, skill]) => {
+    const swing = 0.88 + r() * 0.24;
+    const v = k ? skill * 19 * swing - 1 : (40 + skill * 165) * swing;
+    return { name, v: Math.max(0, Math.round(v * 10) / 10) };
+  });
+}
+// The whole field, best first; the player wins a tie.
+function standings(cup) {
+  return [{ name: "あなた", v: cup.v, me: true }, ...rivalResults(cup.day, cup.k)]
+    .sort((a, b) => b.v - a.v || (b.me ? 1 : 0) - (a.me ? 1 : 0));
+}
+function cupReason(k) {
+  if (s.cupDay === s.day) return "本日出場済み";
+  if (s.energy < (k ? 15 : 10)) return "体力不足";
+  if (s.money < cupFee) return yen(cupFee - s.money) + "不足";
+  return "";
 }
 // Glide: 75m needs some leg training or a better wing, 200m needs strong legs,
 // high endurance and the top wing. Takeoff heights grow about 0.55m per 1%
@@ -286,7 +375,12 @@ function wage() {
 function restEnergy() {
   return s.hunger < 15 ? 70 : 100;
 }
-const cost = (k) => (k === "upgrade" ? s.wing * 1000 : cfg[k][1]);
+const cost = (k) =>
+  k === "upgrade"
+    ? s.wing * 1000
+    : k === "birdfood" && s.feed > 0
+      ? 0
+      : cfg[k][1];
 function reason(k) {
   const [, , energy, , part] = cfg[k];
   if (k === "upgrade" && s.wing >= 4) return "最高レベル";
@@ -416,7 +510,9 @@ function render() {
     row("鳥感", birdNames[birdStage()]) +
     '<div class="sub">鳥の餌 ' +
     s.birdfood +
-    "回 ・ " +
+    "回" +
+    (s.feed ? "（もらった餌 " + s.feed + "個）" : "") +
+    " ・ " +
     (s.phoenix
       ? "進化済み"
       : "フェニックスまで " +
@@ -427,6 +523,17 @@ function render() {
     yen(s.income) +
     " ／ 支出 " +
     yen(s.expense) +
+    "</div><hr>" +
+    row(
+      "飛行大会",
+      s.cupBest.some(Boolean)
+        ? "優勝 " + s.cupWins + "回"
+        : "未出場",
+    ) +
+    '<div class="sub">最高順位 ' +
+    cupNames
+      .map((n, i) => n + " " + (s.cupBest[i] ? s.cupBest[i] + "位" : "—"))
+      .join(" ・ ") +
     "</div>";
   $("advice").textContent = flight
     ? "長押しまたは連続ボタンで" +
@@ -505,6 +612,7 @@ function render() {
         protein: "疲労−10・次の成長＋2",
         meal: "満腹＋45・体力＋25",
         birdfood:
+          (s.feed > 0 ? "もらった餌を使う（残り" + s.feed + "個）・" : "") +
           "満腹＋15 ・ " +
           (birdStage() < 3
             ? "鳥感アップまであと" + (5 - (s.birdfood % 5)) + "回"
@@ -539,15 +647,61 @@ function render() {
       s.lift.toFixed(1) +
       "m・" +
       s.air.toFixed(1) +
-      "秒";
-    btn("滑空部門", () => fly(0), s.energy < 10, "体力−10");
+      "秒 ｜ ごほうび 本日あと" +
+      (rewardLimit - s.rewards) +
+      "回";
+    btn("滑空部門", () => fly(0), s.energy < 10, "体力−10 ・ 50m以上でごほうび");
     btn(
       "自力羽ばたき部門",
       () => fly(1),
       s.energy < 15,
-      "体力−15 ・ 出力100%超で離陸",
+      "体力−15 ・ 出力100%超で離陸 ・ 1m以上でごほうび",
     );
+    for (const k of [0, 1])
+      btn(
+        "飛行大会・" + cupNames[k],
+        () => fly(k, true),
+        !!cupReason(k),
+        yen(cupFee) +
+          " ・ " +
+          (cupReason(k) || "1日1回・10人で順位を競う"),
+      ).className = "cup";
+    const board = document.createElement("div");
+    board.className = "ranking";
+    board.innerHTML = ranking();
+    $("actions").append(board);
   }
+}
+// The last cup's ranking table for the flight tab.
+function ranking() {
+  if (!s.cup)
+    return (
+      "<h2>飛行大会ランキング</h2><p>まだ出場していません。" +
+      "1日1回、滑空か自力羽ばたきのどちらかで出場できます。" +
+      "1位 " + yen(cupPrizes[0][0]) + "と鳥の餌" + cupPrizes[0][1] + "個。</p>"
+    );
+  const unit = s.cup.k ? "m（高さ）" : "m";
+  return (
+    "<h2>飛行大会ランキング</h2><div class=\"sub\">DAY " +
+    s.cup.day +
+    " ・ " +
+    cupNames[s.cup.k] +
+    "</div><ol>" +
+    standings(s.cup)
+      .map(
+        (e) =>
+          "<li" +
+          (e.me ? ' class="me"' : "") +
+          "><span>" +
+          e.name +
+          "</span><b>" +
+          e.v.toFixed(1) +
+          unit +
+          "</b></li>",
+      )
+      .join("") +
+    "</ol>"
+  );
 }
 let auto = false;
 function train(p, n, fatigue) {
@@ -599,6 +753,7 @@ function completeTask() {
   }
   if (k === "birdfood") {
     const before = birdStage();
+    if (s.feed > 0) s.feed--;
     s.hunger = cap(s.hunger + 15);
     s.birdfood++;
     msg =
@@ -631,6 +786,7 @@ function completeTask() {
     s.energy = Math.max(s.energy, restEnergy());
     s.hunger = cap(s.hunger - 15);
     s.worked = 0;
+    s.rewards = 0;
     if (canEvolve()) msg += "　" + evolveNote;
   }
   if (k === "work") {
@@ -656,12 +812,14 @@ function completeTask() {
   }
   task = null;
 }
-function fly(k) {
+function fly(k, cup = false) {
   auto = held = false;
   if (writing || syncState() || flight || task || s.energy < (k ? 15 : 10))
     return;
+  if (cup && cupReason(k)) return;
   flight = {
     k,
+    cup,
     h: k ? 0 : 5,
     v: 0,
     z: 0,
@@ -711,6 +869,38 @@ function completeFlight() {
         v.toFixed(1) +
         "m" +
         (firstTen ? "　初の10m達成！" : ten ? "　10m達成！" : "");
+  if (f.cup) {
+    cash(-cupFee);
+    s.cupDay = s.day;
+    s.cup = { day: s.day, k: f.k, v: Math.round(v * 10) / 10 };
+    const rank = standings(s.cup).findIndex((e) => e.me) + 1,
+      [money, feed] = cupPrizes[rank - 1] || [0, 0];
+    cash(money);
+    s.feed = Math.min(99, s.feed + feed);
+    if (rank === 1) s.cupWins++;
+    s.cupBest[f.k] = s.cupBest[f.k] ? Math.min(s.cupBest[f.k], rank) : rank;
+    msg +=
+      "　飛行大会 " +
+      rank +
+      "位！" +
+      (money ? " 賞金 ＋" + yen(money) : "") +
+      (feed ? "・鳥の餌×" + feed : "");
+    tab = 3;
+    return;
+  }
+  const reward = flightReward(f.k, v);
+  if (reward.money && s.rewards < rewardLimit) {
+    s.rewards++;
+    cash(reward.money);
+    s.feed = Math.min(99, s.feed + reward.feed);
+    msg +=
+      "　ごほうび ＋" +
+      yen(reward.money) +
+      (reward.feed ? "・鳥の餌×" + reward.feed : "") +
+      "（本日あと" +
+      (rewardLimit - s.rewards) +
+      "回）";
+  } else if (reward.money) msg += "　本日のごほうびは終了（睡眠で復活）";
 }
 const groundEffect = 55;
 function advance(f, dt) {
@@ -778,6 +968,7 @@ function tick(now) {
     }
     if (flight && !writing)
       $("message").textContent =
+        (f.cup ? "大会・" + cupNames[f.k] + "　" : "") +
         "距離 " +
         f.z.toFixed(1) +
         "m 高度 " +

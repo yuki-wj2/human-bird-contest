@@ -55,7 +55,8 @@ test("day-one glide with continuous gliding earns no prize", () => {
     run("fly(0);auto=true;while(flight)tick(last+50)");
     assert.ok(run("s.glide>50&&s.glide<75"), String(run("s.glide")));
     assert.equal(run("s.prizes[0]"), 0);
-    assert.equal(run("s.money"), 3000);
+    // No record prize; from Ver.7.6 only the flight reward is paid.
+    assert.equal(run("s.money"), 3000 + run("flightReward(0, s.glide).money"));
   }
 });
 
@@ -68,7 +69,11 @@ test("glide prizes arrive one tier at a time as legs and wings improve", () => {
   ];
   const run = game({});
   for (const [setup, tier] of steps) {
-    run(setup + ";s.energy=100;fly(0);auto=true;while(flight)tick(last+50)");
+    // Flight rewards used up, so only record prizes change the money.
+    run(
+      setup +
+        ";s.energy=100;s.rewards=3;fly(0);auto=true;while(flight)tick(last+50)",
+    );
     assert.equal(run("s.prizes[0]"), tier, setup);
   }
   assert.equal(run("s.money"), 3000 + 500 + 1000 + 2000 + 4000);

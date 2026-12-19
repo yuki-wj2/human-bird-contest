@@ -5,13 +5,22 @@ const vm = require("node:vm");
 // 75/110/150/200m), so the same flights earn fewer glide prizes there than in
 // the old Ver.7.1 copy under /ver7/.
 for (const [file, saveKey, expected] of [
-  ["js/game.js", "human-bird-v4", { glidePrizes: 1, glideMoney: 3500 }],
+  [
+    "js/game.js",
+    "human-bird-v4",
+    { glidePrizes: 1, glideMoney: 3500, repairMoney: 3000 },
+  ],
   [
     "ver7/js/game.js",
     "human-bird-ver7-preview",
-    { glidePrizes: 2, glideMoney: 4500 },
+    { glidePrizes: 2, glideMoney: 4500, repairMoney: 3000 },
   ],
-  ["test/js/game.js", "human-bird-test", { glidePrizes: 1, glideMoney: 3500 }],
+  // From Ver.7.6 /test/ also pays the flight reward (50円 per 10m of glide).
+  [
+    "test/js/game.js",
+    "human-bird-test",
+    { glidePrizes: 1, glideMoney: 3950, repairMoney: 3350 },
+  ],
 ]) {
   require("node:test").describe(file, () => {
     const source = require("node:fs").readFileSync(file, "utf8");
@@ -74,7 +83,11 @@ for (const [file, saveKey, expected] of [
       repaired("fly(0);flight.z=78;end()");
       assert.ok(
         repaired(
-          "s.prizes[0]===" + expected.glidePrizes + "&&s.money===3000&&!flight",
+          "s.prizes[0]===" +
+            expected.glidePrizes +
+            "&&s.money===" +
+            expected.repairMoney +
+            "&&!flight",
         ),
       );
     });
