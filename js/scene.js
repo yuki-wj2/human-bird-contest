@@ -481,7 +481,7 @@ function painted(k, p, t) {
   // The meal plays its frames forward then back at 10 per second. Its source
   // is not a loop (the figure slowly grows and the chopsticks only rise), so
   // jumping from the last frame to the first would flash.
-  if (k === "meal" && ready("meal")) {
+  if ((k === "meal" || k === "birdfood") && ready("meal")) {
     const n = art.meal.frames,
       i = Math.floor(t * 10) % (2 * n - 2);
     ellipse(320, 316, 58, 8, "#081b2a66");
@@ -516,14 +516,195 @@ function painted(k, p, t) {
   }
   return false;
 }
+// Bird look on the gym screen (birdStage in game.js): 1 crest, 2 feathered
+// wings on the back, 3 tail and beak. The idle figure (painted or drawn) has
+// its head top near y 73 and shoulders near y 126 at x 320; other poses only
+// get feathers in the air. Stage 4 replaces the athlete with a phoenix.
+const featherColors = [
+  ["#f7f1e1", "#b9a581"],
+  ["#ffcf4a", "#e1301c"],
+];
+function feather(x, y, len, angle, colors, width = 0.28) {
+  local(
+    x,
+    y,
+    () => {
+      shape(
+        `M0 0 Q${len * width} ${-len * 0.45} 0 ${-len}` +
+          ` Q${-len * width} ${-len * 0.45} 0 0Z`,
+        grad(0, 0, 0, -len, colors[1], colors[0]),
+      );
+      line([0, 0], [0, -len * 0.9], 1, "#00000033");
+    },
+    1,
+    angle,
+  );
+}
+function birdBack(stage, t) {
+  if (stage < 2) return;
+  const colors = featherColors[0],
+    beat = Math.sin(t * 2) * 0.05,
+    span = stage === 2 ? 0.75 : 1;
+  for (const d of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const angle = d * (0.55 + i * 0.26 + beat),
+        len = (78 - i * 6) * span;
+      feather(320 + d * 20, 140 + i * 6, len, angle, colors);
+    }
+  }
+  // Tail feathers fan out behind the hips, past the legs on both sides.
+  if (stage >= 3)
+    for (let i = -3; i <= 3; i++)
+      feather(320, 212, 72 - Math.abs(i) * 4, Math.PI + i * 0.3, colors, 0.22);
+}
+function birdFront(stage, t) {
+  if (stage < 1) return;
+  const colors = featherColors[0];
+  for (let i = -1; i <= 1; i++)
+    feather(
+      320 + i * 5,
+      82,
+      26 - Math.abs(i) * 6,
+      i * 0.35 + Math.sin(t * 3) * 0.05,
+      colors,
+    );
+  // A small beak over the nose, below the eyes.
+  if (stage >= 3)
+    poly(
+      [
+        [315, 98],
+        [325, 98],
+        [320, 106],
+      ],
+      "#f2b33d",
+    );
+}
+// Feathers drift down around poses other than idle.
+function birdAir(stage, t) {
+  if (stage < 1) return;
+  for (let i = 0; i < stage * 2; i++) {
+    const u = (t * 0.12 + i * 0.37) % 1,
+      x = 250 + ((i * 53) % 140) + Math.sin(t * 1.3 + i) * 12,
+      y = 60 + u * 250;
+    feather(x, y, 14, Math.sin(t * 2 + i) * 0.8, featherColors[0]);
+  }
+}
+// The phoenix itself, seen from the front with its wings spread: body at the
+// origin, head above, flame tail below. flap moves the wings (0 rest, 1 up).
+function phoenix(t, flap = 0) {
+  const fire = featherColors[1],
+    hot = ["#fff3b0", "#ff7a1a"];
+  const glow = g.createRadialGradient(0, -10, 8, 0, -10, 175);
+  glow.addColorStop(0, "#ffb346aa");
+  glow.addColorStop(1, "#ff450000");
+  ellipse(0, -10, 175, 165, glow);
+  // Long tail streamers that sway like flames.
+  for (let i = -3; i <= 3; i++)
+    feather(
+      i * 3,
+      22,
+      (150 - Math.abs(i) * 14) * (1 + Math.sin(t * 6 + i) * 0.04),
+      Math.PI + i * 0.17 + Math.sin(t * 2 + i * 0.7) * 0.04,
+      fire,
+      0.16,
+    );
+  // Wings: primaries on the outside, a shorter golden row over them.
+  for (const d of [-1, 1]) {
+    const lift = flap * 0.35;
+    for (let i = 0; i < 9; i++)
+      feather(
+        d * 14,
+        -14,
+        (150 - i * 9) * (1 + Math.sin(t * 7 + i) * 0.03),
+        d * (0.35 + i * 0.17 - lift),
+        fire,
+        0.2,
+      );
+    for (let i = 0; i < 6; i++)
+      feather(
+        d * 12,
+        -10,
+        78 - i * 6,
+        d * (0.55 + i * 0.2 - lift),
+        hot,
+        0.26,
+      );
+  }
+  // Body and breast.
+  ellipse(0, -4, 22, 34, grad(0, -38, 0, 30, "#ffd34d", "#e2321b"));
+  ellipse(0, -10, 13, 20, grad(0, -30, 0, 10, "#fff3b0", "#ffb03a"));
+  // Legs with small claws under the body.
+  for (const d of [-1, 1]) {
+    line([d * 8, 26], [d * 10, 44], 3, "#7a2a12");
+    for (const c of [-1, 0, 1])
+      line([d * 10, 44], [d * 10 + c * 5, 49], 2, "#7a2a12");
+  }
+  // Head: crest flames, eyes and a hooked beak.
+  for (let i = -2; i <= 2; i++)
+    feather(
+      i * 3,
+      -58,
+      (34 - Math.abs(i) * 6) * (1 + Math.sin(t * 9 + i) * 0.06),
+      i * 0.32,
+      fire,
+      0.24,
+    );
+  ellipse(0, -48, 15, 15, grad(0, -62, 0, -34, "#ffe17a", "#ff8a1f"));
+  for (const d of [-1, 1]) {
+    ellipse(d * 6, -51, 3.4, 3, "#2a0d05");
+    ellipse(d * 6 + 1, -52, 1, 1, "#fff");
+    line([d * 3, -56], [d * 10, -58], 2, "#a3260e");
+  }
+  shape("M-5 -46 L5 -46 Q3 -37 0 -33 Q-3 -37 -5 -46Z", "#ffe9a0");
+  line([-4, -45], [4, -45], 1.5, "#b8651c");
+  // Embers rising around it.
+  for (let i = 0; i < 10; i++) {
+    const u = (t * 0.25 + i * 0.173) % 1;
+    ellipse(
+      Math.sin(i * 2.3 + t) * 120,
+      90 - u * 230,
+      2.6 * (1 - u) + 0.6,
+      2.6 * (1 - u) + 0.6,
+      i % 2 ? "#ffd34dcc" : "#ff6a1fcc",
+    );
+  }
+}
 function athlete(k, p, t) {
+  const stage = birdStage();
+  // Once evolved, the phoenix takes the athlete's place in every pose and
+  // beats its wings with the movement (gently when idle).
+  if (stage === 4) {
+    ellipse(320, 318, 90, 9, "#081b2a66");
+    const flap =
+      k === "idle" || k === "sleep"
+        ? (Math.sin(t * 2) + 1) * 0.15
+        : 0.1 + p * 0.4;
+    local(320, 190 - flap * 10, () => phoenix(t, flap), 0.95);
+    if (k === "sleep") label("Z  z  z", 400, 110 + Math.sin(t * 2) * 6, 20);
+  } else {
+    if (k === "idle") birdBack(stage, t);
+    figure(k, p, t);
+    if (k === "idle") birdFront(stage, t);
+    else birdAir(stage, t);
+  }
+  if (k === "birdfood")
+    for (let i = 0; i < 6; i++)
+      ellipse(
+        290 + i * 11,
+        300 - ((t * 40 + i * 13) % 60),
+        2.5,
+        1.8,
+        "#e8c76a",
+      );
+}
+function figure(k, p, t) {
   if (painted(k, p, t)) return;
   let bulk = s.type === "heavy" ? Math.max(0, 14 - s.fat * 0.18) : 0;
   let shoulder = 19 + s.back * 0.16 + bulk * 0.7,
     waist = 14 + bulk * 1.45 + s.legs * 0.04,
     arm = 5 + s.chest * 0.063 + s.back * 0.02 + bulk * 0.32,
     leg = 8 + s.legs * 0.09 + bulk * 0.48;
-  if (k === "meal" || k === "protein")
+  if (k === "meal" || k === "protein" || k === "birdfood")
     return nutrition(k === "protein", t / task.a[3], arm, leg, bulk);
   if (k === "run" || k === "event") return race(k, t, arm, leg, bulk);
   let squat = k === "squat",
@@ -960,6 +1141,16 @@ function pilot(f, air) {
   const swing = 0.33 * Math.sin(phase) - 0.025;
   const angle = rest + (swing - rest) * f.stroke;
   const flex = -0.045 + (0.045 + 0.115 * Math.sin(phase - 0.9)) * f.stroke;
+  const stage = birdStage(),
+    colors = featherColors[0];
+  // The phoenix flies on its own wings: no airfoil and no pilot.
+  if (stage === 4) {
+    local(0, 20, () => phoenix(f.t, 0.1 - angle * 0.8), 0.85);
+    return;
+  }
+  if (stage >= 3)
+    for (let i = -1; i <= 1; i++)
+      feather(0, 40, 40, Math.PI + i * 0.25, colors, 0.24);
   for (let d of [-1, 1]) {
     g.save();
     g.scale(d, 1);
@@ -1006,6 +1197,48 @@ function pilot(f, air) {
     grad(-13, 0, 13, 0, "#e26123", "#ffe998"),
   );
   line([-2, -28], [-1, -17], 3, "#fffce4");
+  if (stage >= 1)
+    for (let i = -1; i <= 1; i++)
+      feather(
+        i * 4,
+        -28,
+        18 - Math.abs(i) * 5,
+        i * 0.4,
+        colors,
+      );
+  if (stage >= 3)
+    poly(
+      [
+        [-5, -9],
+        [5, -9],
+        [0, -1],
+      ],
+      "#f2b33d",
+    );
+}
+// Shown from the moment a takeoff first reaches 10m until it lands.
+function tenBanner(f) {
+  const age = f.t - (f.tenAt ?? f.t),
+    pop = 1 + 0.35 * Math.exp(-age * 5);
+  local(
+    320,
+    100,
+    () => {
+      g.fillStyle = "#10253ee6";
+      g.beginPath();
+      g.roundRect(-92, -26, 184, 52, 14);
+      g.fill();
+      g.strokeStyle = "#ffcb65";
+      g.lineWidth = 3;
+      g.stroke();
+      g.save();
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      label("10m達成！", 0, 2, 28, "#ffe1a5");
+      g.restore();
+    },
+    pop,
+  );
 }
 function sky(f) {
   const bg = scenery[f.k];
@@ -1039,6 +1272,7 @@ function sky(f) {
   label(f.k ? "高度" : "距離", 39, 44, 16, "#ffe1a5");
   label((f.k ? f.h : f.z).toFixed(1) + " m", 82, 45, 19);
   g.restore();
+  if (f.k && f.peak >= 10) tenBanner(f);
 }
 function draw() {
   g.setTransform(2, 0, 0, 2, 0, 0);
