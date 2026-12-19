@@ -266,16 +266,17 @@ function benchPress(p, arm, bulk) {
     ellipse(0, 0, 3, 3, ink);
   });
 }
-const pullBarY = 80;
-function pullBar() {
+const pullBarY = 72;
+function pullBar(hands = true) {
   line([204, pullBarY], [436, pullBarY], 7, ink);
   line([204, pullBarY - 2], [436, pullBarY - 2], 1, "#91abb7");
-  for (let d of [-1, 1]) {
-    const x = 320 + d * 53;
-    ellipse(x, pullBarY, 7, 6, skin);
-    for (let i = -4; i <= 5; i += 3)
-      line([x + i, pullBarY - 4], [x + i, pullBarY + 1], 2, light);
-  }
+  if (hands)
+    for (let d of [-1, 1]) {
+      const x = 320 + d * 53;
+      ellipse(x, pullBarY, 7, 6, skin);
+      for (let i = -4; i <= 5; i += 3)
+        line([x + i, pullBarY - 4], [x + i, pullBarY + 1], 2, light);
+    }
 }
 // The utensil tip drives the wrist, so contact is independent of arm size.
 function nutritionPose(drink, q) {
@@ -384,7 +385,138 @@ function nutrition(drink, q, arm, leg, bulk) {
     );
 }
 
+// Painted figures (art/athlete-<name>.webp), made by the asset script:
+// ax/ay is the anchor in image pixels, s the canvas scale, and a sheet of
+// frames sets frames/fw/fh. A pose whose images have not loaded is drawn.
+// Bump when any athlete image changes, so browsers do not keep an old one.
+const artVersion = 1;
+const art = {
+  idle: { ax: 85.18, ay: 490.6, s: 0.5 },
+  "idle-muscular": { ax: 85.18, ay: 490.6, s: 0.5 },
+  "pull-1": { ax: 87.97, ay: 0.23, s: 0.5 },
+  "pull-2": { ax: 89.84, ay: 65.4, s: 0.5 },
+  squat: { ax: 180, ay: 592, s: 0.41, frames: 16, fw: 360, fh: 594 },
+  "bench-1": { ax: 340.87, ay: 430.95, s: 0.5 },
+  "bench-2": { ax: 340.87, ay: 430.95, s: 0.5 },
+  sleep: { ax: 369.47, ay: 318.34, s: 0.5 },
+  protein: { ax: 103.34, ay: 490.6, s: 0.5 },
+  meal: { ax: 85.48, ay: 494.29, s: 0.5, frames: 9, fw: 166, fh: 500 },
+  run: { ax: 209.6, ay: 479.72, s: 0.5, frames: 2, fw: 384, fh: 482 },
+  work: { ax: 83, ay: 493, s: 0.5, frames: 14, fw: 166, fh: 493 },
+};
+for (const name in art) {
+  art[name].im = new Image();
+  art[name].im.src = "art/athlete-" + name + ".webp?v=" + artVersion;
+}
+const ready = (...names) =>
+  names.every((n) => art[n].im.complete && art[n].im.naturalWidth);
+function paint(name, x, y, alpha = 1, frame = 0) {
+  const a = art[name],
+    fw = a.fw || a.im.naturalWidth,
+    fh = a.fh || a.im.naturalHeight;
+  g.save();
+  g.globalAlpha *= alpha;
+  g.drawImage(
+    a.im,
+    frame * fw,
+    0,
+    fw,
+    fh,
+    x - a.ax * a.s,
+    y - a.ay * a.s,
+    fw * a.s,
+    fh * a.s,
+  );
+  g.restore();
+}
+// Two key frames crossfade through the middle of the movement. The first is
+// drawn under the second, fading out as the second fades in, so the picture
+// moves one way only (no jump back at the midpoint).
+function mix(first, second, p, x, y) {
+  const t = Math.min(1, Math.max(0, (p - 0.44) / 0.12));
+  if (t < 1) paint(first, x, y, Math.min(1, 2 - 2 * t));
+  if (t > 0) paint(second, x, y, Math.min(1, 2 * t));
+}
+// The muscular build shows from an average chest/back/legs level of 50.
+function painted(k, p, t) {
+  if (k === "idle" && ready("idle")) {
+    const m = (s.chest + s.back + s.legs) / 3;
+    ellipse(320, 316, 58, 8, "#081b2a66");
+    paint(
+      m >= 50 && ready("idle-muscular") ? "idle-muscular" : "idle",
+      320,
+      316,
+    );
+    return true;
+  }
+  if (k === "pull" && ready("pull-1", "pull-2")) {
+    for (let x of [216, 424])
+      rect(x, pullBarY - 5, 8, 315 - (pullBarY - 5), ink);
+    ellipse(320, 318, 50, 7, "#081b2a44");
+    mix("pull-1", "pull-2", p, 320, pullBarY - 6);
+    pullBar(false);
+    return true;
+  }
+  if (k === "squat" && ready("squat")) {
+    ellipse(320, 316, 66, 8, "#081b2a66");
+    paint("squat", 320, 316, 1, Math.round(p * (art.squat.frames - 1)));
+    return true;
+  }
+  if (k === "bench" && ready("bench-1", "bench-2")) {
+    ellipse(320, 318, 150, 9, "#081b2a66");
+    mix("bench-1", "bench-2", p, 320, 316);
+    return true;
+  }
+  if (k === "sleep" && ready("sleep")) {
+    ellipse(320, 318, 170, 9, "#081b2a66");
+    paint("sleep", 320, 316);
+    label("Z  z  z", 400, 120 + Math.sin(t * 2) * 6, 20);
+    return true;
+  }
+  if (k === "protein" && ready("protein")) {
+    ellipse(320, 316, 58, 8, "#081b2a66");
+    paint("protein", 320, 316);
+    return true;
+  }
+  // The meal plays its frames forward then back at 10 per second. Its source
+  // is not a loop (the figure slowly grows and the chopsticks only rise), so
+  // jumping from the last frame to the first would flash.
+  if (k === "meal" && ready("meal")) {
+    const n = art.meal.frames,
+      i = Math.floor(t * 10) % (2 * n - 2);
+    ellipse(320, 316, 58, 8, "#081b2a66");
+    paint("meal", 320, 316, 1, i < n ? i : 2 * n - 2 - i);
+    return true;
+  }
+  // Treadmill run: the same belt and frame as the drawn runner, with the two
+  // stride images alternating twice per cycle and a small bounce in flight.
+  if (k === "run" && ready("run")) {
+    const rate = 1.45,
+      phase = (t * rate) % 1,
+      speed = (2 * 37 * rate) / 0.36;
+    rect(140, 313, 360, 17, ink);
+    for (let i = 0; i < 9; i++)
+      rect(140 + ((i * 40 + 4000 - t * speed) % 360), 317, 13, 3, "#e0ddd0");
+    ellipse(325, 314, 70, 6, "#10273066");
+    line([464, 311], [453, 159], 8, ink);
+    line([453, 189], [409, 189], 7, ink);
+    line([433, 143], [463, 163], 10, ink);
+    const bounce = 3 * Math.abs(Math.sin(2 * Math.PI * phase));
+    paint("run", 325, 312 - bounce, 1, Math.floor(phase * 2));
+    return true;
+  }
+  // Part-time job: a looping walk with a box at 12 frames per second, drifting
+  // slowly from side to side across the floor.
+  if (k === "work" && ready("work")) {
+    const x = 320 + Math.sin(t * 1.5) * 30;
+    ellipse(x, 316, 54, 8, "#081b2a66");
+    paint("work", x, 316, 1, Math.floor(t * 12) % art.work.frames);
+    return true;
+  }
+  return false;
+}
 function athlete(k, p, t) {
+  if (painted(k, p, t)) return;
   let bulk = s.type === "heavy" ? Math.max(0, 14 - s.fat * 0.18) : 0;
   let shoulder = 19 + s.back * 0.16 + bulk * 0.7,
     waist = 14 + bulk * 1.45 + s.legs * 0.04,
@@ -449,15 +581,28 @@ function athlete(k, p, t) {
     x = X;
   limb([x, y - 19], [x, y + 2], 8, 9);
   let r = shoulder,
-    w = waist;
+    w = waist,
+    h = Y - y,
+    strap = r * 0.58,
+    pit = 15 + arm * 0.8;
+  // The shoulder joint sits inside the outline so the deltoid can cap it.
+  const socket = (d) => [x + d * (r - arm * 0.5), y + 5 + arm * 0.15];
   local(x, y, () => {
-    let h = Y - y;
+    // Bare trapezius and shoulders between the neck and the arms.
+    shape(
+      `M${-r + 1} 7 Q${-r * 0.6} -8 -7 -13 L7 -13 Q${r * 0.6} -8 ${r - 1} 7 L${r - 3} ${pit} L${-r + 3} ${pit}Z`,
+      grad(0, -13, 0, pit, light, skin),
+    );
+    // Tank top with armholes, so the shoulders are not covered.
+    let top = new Path2D(
+      `M${-strap} -3 L-9 -5 Q0 9 9 -5 L${strap} -3 Q${strap + 1} ${pit * 0.7} ${r - 3} ${pit} Q${w + bulk} 45 ${w} ${h} L${-w} ${h} Q${-w - bulk} 42 ${-r + 3} ${pit} Q${-strap - 1} ${pit * 0.7} ${-strap} -3Z`,
+    );
     let cloth = grad(-r, 0, r, 8, "#35667a", "#0c263c");
     cloth.addColorStop(0.48, "#1d475c");
-    shape(
-      `M${-r} 0 L-9 -5 Q0 9 9 -5 L${r} 0 Q${w + bulk} 45 ${w} ${h} L${-w} ${h} Q${-w - bulk} 42 ${-r} 0`,
-      cloth,
-    );
+    g.fillStyle = cloth;
+    g.fill(top);
+    g.save();
+    g.clip(top);
     for (let d of [-1, 1]) {
       g.save();
       g.scale(d, 1);
@@ -465,7 +610,13 @@ function athlete(k, p, t) {
         `M2 10 Q${r} -3 ${r - 2} 12 Q${r} ${25 + s.chest * 0.115} 2 ${23 + s.chest * 0.1}Z`,
         grad(0, 7, 0, 33, "#427389", "#123145"),
       );
-      line([r - 4, 2], [r - 6, 12], 3, "#f6bf5e");
+      g.restore();
+    }
+    g.restore();
+    for (let d of [-1, 1]) {
+      g.save();
+      g.scale(d, 1);
+      line([strap, -2], [strap + 2, pit * 0.55], 2.5, "#f6bf5e");
       line([w - 3, h - 5], [w - 4, h - 24], 2, "#56b6b2");
       g.restore();
     }
@@ -484,7 +635,7 @@ function athlete(k, p, t) {
   });
   head(x, y - 30);
   for (let d of [-1, 1]) {
-    let a = [x + d * r, y + 4],
+    let a = socket(d),
       b = [x + d * (Math.max(w, r) + 6), y + 76];
     if (pull) b = [320 + d * 53, pullBarY];
     if (squat) b = [x + d * 56, y + 3];
@@ -492,7 +643,7 @@ function athlete(k, p, t) {
     let el = joint(a, b, 37, squat || pull ? d : -d);
     limb(a, el, arm, arm * 0.68);
     limb(el, b, arm * 0.78, 4);
-    ellipse(...a, arm * 1.04, arm * 1.2, skin);
+    deltoid(a, el, arm);
     if (!pull) ellipse(...b, 5, 7, skin);
   }
   if (pull) pullBar();
@@ -501,6 +652,19 @@ function athlete(k, p, t) {
     rect(x - 32, y + 23, 64, 46, "#ba8651");
     rect(x - 5, y + 23, 10, 46, "#e2bb85");
   }
+}
+// The deltoid wraps the top of the upper arm and tapers into it about halfway
+// to the elbow, so the shoulder reads as one joint at any arm angle.
+function deltoid(a, el, arm) {
+  let dx = el[0] - a[0],
+    dy = el[1] - a[1],
+    l = Math.hypot(dx, dy) || 1;
+  limb(
+    [a[0] - (dx / l) * arm * 0.2, a[1] - (dy / l) * arm * 0.2],
+    [a[0] + dx * 0.5, a[1] + dy * 0.5],
+    arm * 1.08,
+    arm * 0.66,
+  );
 }
 function wings(lv, u, flap) {
   let color = ["", "#d29a58", "#3cb7bb", "#355476", "#f6a938"][lv];
