@@ -49,7 +49,8 @@ SOURCES = {
     "run": "0a85748d-image.gif",  # ランニング GIF（薄いベージュの背景・30 コマ）
     "work": "982d12b1-authenticated_video_3ed2b3a00cb22c6cc1cfb0909e382859b3679666216c0bc4bf0b19562e909dfe.mp4",  # アルバイト動画 1280x720 24fps
     # 進化後の火の鳥（Ver.7.8 開発版から）
-    "phoenix-idle": "phoenix-flex-user.png",  # 待機・力こぶ（透明背景 1728x2304）
+    "phoenix-stand": "phoenix-stand-user.png",  # 待機・普段の立ち姿（透明背景 1728x2304、進化の演出と同じ絵）
+    "phoenix-idle": "phoenix-flex-user.png",  # 力こぶ（透明背景 1728x2304）。懸垂の引き上げで使う
     "phoenix-pull": "phoenix-arms-up-user.png",  # 背中・腕を上げる（透明背景）
     "phoenix-squat-1": "phoenix-squat-up-user.png",  # スクワット・立つ（透明背景）
     "phoenix-squat-2": "phoenix-squat-down-user.png",  # スクワット・しゃがむ（透明背景）
@@ -417,6 +418,7 @@ MAKERS = {
     "meal": make_meal,
     "run": make_run,
     "work": make_work,
+    "phoenix-stand": lambda: make_phoenix_stand("phoenix-stand"),
     "phoenix-idle": lambda: make_phoenix_stand("phoenix-idle"),
     "phoenix-pull": lambda: make_phoenix_stand("phoenix-pull"),
     "phoenix-squat-1": lambda: make_phoenix_stand("phoenix-squat-1"),

@@ -404,6 +404,7 @@ const art = {
   run: { ax: 148, ay: 352, s: 0.68, frames: 24, fw: 270, fh: 354 },
   work: { ax: 83, ay: 493, s: 0.5, frames: 14, fw: 166, fh: 493 },
   // The evolved phoenix (Ver.7.8), loaded only once it is on screen.
+  "phoenix-stand": { ax: 141.97, ay: 505.73, s: 0.5 },
   "phoenix-idle": { ax: 115.44, ay: 502.24, s: 0.5 },
   "phoenix-pull": { ax: 115.44, ay: 506.66, s: 0.5 },
   "phoenix-squat-1": { ax: 192.24, ay: 452.44, s: 0.5 },
@@ -684,7 +685,7 @@ function phoenix(t, flap = 0) {
     );
   }
 }
-// Painted phoenix in the gym (Ver.7.8): flexing while idle, the bench press
+// Painted phoenix in the gym (Ver.7.8): standing while idle, the bench press
 // frames follow the rep (bar up at p 0, at the chest at p 1), the squat
 // crossfades standing and squatting, and back training is a pull-up on a
 // bar. Other poses, and poses whose images have not loaded yet,
@@ -709,10 +710,10 @@ const phoenixBarY = 47,
   };
 function phoenixPainted(k, p, t) {
   phoenixArt();
-  if (k === "idle" && ready("phoenix-idle")) {
+  if (k === "idle" && ready("phoenix-stand")) {
     ellipse(320, 316, 62, 8, "#081b2a66");
     const breath = 1 + Math.sin(t * 2) * 0.008;
-    local(320, 316, () => paint("phoenix-idle", 0, 0), breath);
+    local(320, 316, () => paint("phoenix-stand", 0, 0), breath);
     return true;
   }
   // Pull-up: the phoenix hangs from a higher bar with both arms raised, and
