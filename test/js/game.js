@@ -260,7 +260,20 @@ function evolve() {
     if (!canEvolve()) return;
     s.phoenix = true;
     msg = "フェニックスに進化した！ 炎の翼で空を目指そう。";
+    showEvolution();
   });
+}
+// The moment of evolving shows the phoenix picture over the game, with a
+// flash and a glow around it. A tap anywhere, the button or Esc closes it.
+function showEvolution() {
+  const box = $("evolution");
+  if (!box) return;
+  box.hidden = false;
+  $("evolution-close")?.focus?.();
+}
+function hideEvolution() {
+  const box = $("evolution");
+  if (box) box.hidden = true;
 }
 const evolveNote = "フェニックスに進化できる！ ボタンで進化しよう。";
 loadState(readSave(key));
@@ -794,7 +807,9 @@ window.addEventListener("storage", (e) => {
   if (e.key === key || e.key === null) syncState();
 });
 window.addEventListener("pageshow", () => syncState());
+if ($("evolution")) $("evolution").onclick = hideEvolution;
 window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") hideEvolution();
   if (flight && e.code === "Space") {
     e.preventDefault();
     held = true;

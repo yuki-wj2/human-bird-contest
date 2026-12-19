@@ -145,9 +145,11 @@ test("meeting the phoenix conditions offers a button instead", () => {
   assert.ok(
     run("created.some((e)=>e.textContent==='フェニックスに進化する')"),
   );
-  // Choosing it evolves and the choice is kept in the save.
+  // Choosing it evolves, shows the phoenix picture and keeps the choice.
+  assert.ok(!run("created.some((e)=>e.hidden===false)"));
   run("evolve()");
   assert.equal(run("s.phoenix"), true);
+  assert.ok(run("created.some((e)=>e.hidden===false)"));
   assert.equal(run("birdStage()"), 4);
   assert.match(run("msg"), /フェニックスに進化した！/);
   assert.equal(JSON.parse(db.get(saveKey)).phoenix, true);
@@ -178,6 +180,7 @@ test("the evolve button is hidden until every condition is met", () => {
   // Cancelling the confirmation keeps the athlete as they are.
   low("confirm=()=>false;evolve()");
   assert.equal(low("s.phoenix"), false);
+  assert.ok(!low("created.some((e)=>e.hidden===false)"));
   low("confirm=()=>true;evolve()");
   assert.equal(low("s.phoenix"), true);
 });
@@ -254,4 +257,22 @@ test("after evolving, the phoenix replaces the athlete and the airfoil", () => {
     assert.equal(run("used.includes('figure')"), drawn);
     assert.equal(run("used.includes('airfoil')"), drawn);
   }
+});
+
+test("the evolution picture is on the page, hidden until evolving", () => {
+  const html = fs.readFileSync("test/index.html", "utf8");
+  const box = html.match(/<div\s+id="evolution"[\s\S]*?<\/div>\s*<section id="title"/);
+  assert.ok(box, "evolution overlay exists before the title screen");
+  assert.match(box[0], /\shidden\s/);
+  assert.match(box[0], /src="art\/phoenix-evolve\.webp"/);
+  assert.match(box[0], /id="evolution-close"/);
+  assert.ok(fs.statSync("test/art/phoenix-evolve.webp").size < 300000);
+  const css = fs.readFileSync("test/style.css", "utf8");
+  assert.match(css, /#evolution\[hidden\]\s*{\s*display:\s*none/);
+  assert.match(css, /@keyframes evo-flash/);
+  assert.match(css, /prefers-reduced-motion/);
+  // Nothing shows it on load.
+  const run = game({});
+  assert.ok(!run("created.some((e)=>e.hidden===false)"));
+  assert.equal(run("typeof hideEvolution"), "function");
 });

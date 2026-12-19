@@ -73,8 +73,13 @@ test("production keeps its save key and Ver.7.1-readable saves", () => {
 });
 
 test("production game logic matches /test/ apart from the save handling", () => {
+  // The Ver.7.5 preview adds the evolution picture on top of Ver.7.4.
   const strip = (src) =>
     src
+      .replace(/\n *showEvolution\(\);/, "")
+      .replace(/\/\/ The moment of evolving[\s\S]*?\nfunction hideEvolution[\s\S]*?\n}\n/, "")
+      .replace(/if \(\$\("evolution"\)\)[^\n]*\n/, "")
+      .replace(/\n *if \(e\.key === "Escape"\) hideEvolution\(\);/, "")
       .replace(/key = "[\w-]+"/, "")
       .replace(/\n  const legacy =\n.*\n/, "\n")
       .replace(/ \|\| legacy/, "")

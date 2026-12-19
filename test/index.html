@@ -5,9 +5,9 @@
     name="viewport"
     content="width=device-width,initial-scale=1,viewport-fit=cover"
   />
-  <title>人間鳥コンテスト Ver.7.4 開発版</title>
+  <title>人間鳥コンテスト Ver.7.5 開発版</title>
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="style.css?v=7.41" />
+  <link rel="stylesheet" href="style.css?v=7.51" />
   <link rel="stylesheet" href="title.css?v=2" />
   <main>
     <header>
@@ -15,7 +15,7 @@
         <path fill="#147460" d="M0 4h40L13 31l-4-7 15-13H4zm6 10h11l-8 7z" />
       </svg>
       <h1>人間鳥コンテスト</h1>
-      <small>Ver.7.4</small><strong id="day"></strong>
+      <small>Ver.7.5</small><strong id="day"></strong>
     </header>
     <div class="layout">
       <article>
@@ -37,6 +37,26 @@
       ><button id="reset">データをリセット</button>
     </footer>
   </main>
+  <div
+    id="evolution"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="evolution-title"
+    hidden
+  >
+    <div class="evo-rays" aria-hidden="true"></div>
+    <div class="evo-glow" aria-hidden="true"></div>
+    <figure>
+      <img
+        src="art/phoenix-evolve.webp"
+        width="720"
+        height="1218"
+        alt="フェニックスに進化した選手"
+      />
+      <figcaption id="evolution-title">フェニックスに進化した！</figcaption>
+    </figure>
+    <button id="evolution-close" type="button">続ける</button>
+  </div>
   <section id="title" role="dialog" aria-modal="true" aria-labelledby="title-name">
     <div class="deck" aria-hidden="true"></div>
     <div class="buoys" aria-hidden="true">
@@ -65,7 +85,7 @@
       <button id="title-howto" type="button">遊び方</button>
       <span class="save-note">開発版のセーブは正式版と別です</span>
     </div>
-    <p class="version">Ver.7.4 開発版</p>
+    <p class="version">Ver.7.5 開発版</p>
     <div id="title-help" class="help" hidden>
       <div class="help-card" role="document">
         <h2 tabindex="-1">遊び方</h2>
@@ -82,6 +102,6 @@
     </div>
   </section>
   <script src="js/scene.js?v=7.42"></script>
-  <script src="js/game.js?v=7.41"></script>
+  <script src="js/game.js?v=7.51"></script>
   <script src="js/title.js?v=2"></script>
 </html>
