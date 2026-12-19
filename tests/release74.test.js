@@ -72,21 +72,12 @@ test("production keeps its save key and Ver.7.1-readable saves", () => {
   assert.doesNotMatch(prod, /human-bird-test|開発版/);
 });
 
-test("production game logic matches /test/ apart from the save handling", () => {
-  // The Ver.7.5 preview adds the evolution picture on top of Ver.7.4.
-  const strip = (src) =>
-    src
-      .replace(/\n *showEvolution\(\);/, "")
-      .replace(/\/\/ The moment of evolving[\s\S]*?\nfunction hideEvolution[\s\S]*?\n}\n/, "")
-      .replace(/if \(\$\("evolution"\)\)[^\n]*\n/, "")
-      .replace(/\n *if \(e\.key === "Escape"\) hideEvolution\(\);/, "")
-      .replace(/key = "[\w-]+"/, "")
-      .replace(/\n  const legacy =\n.*\n/, "\n")
-      .replace(/ \|\| legacy/, "")
-      .replace(/ *\/\/ An empty ledger[^\n]*\n[^\n]*\n/, "")
-      .replace("JSON.stringify({ ...s, ledger: [] })", "JSON.stringify(s)")
-      .replace("開発版・保存済み", "保存済み");
-  assert.equal(strip(prod), strip(preview));
+// /test/ has moved on to the Ver.7.6 preview (flight rewards and the flight
+// cup), so production is no longer compared with it line by line here; the
+// next release PR compares them again. Production must stay Ver.7.4.
+test("production has none of the Ver.7.6 preview features", () => {
+  assert.doesNotMatch(prod, /flightReward|rivalResults|cupFee/);
+  assert.match(preview, /flightReward/);
 });
 
 test("a Ver.7.3 save loads with no bird food, no phoenix and its records", () => {

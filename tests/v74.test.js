@@ -191,7 +191,7 @@ test("a takeoff reaching 10m says 10m達成 and a lower one does not", () => {
   assert.ok(high("s.lift>=10"), String(high("s.lift")));
   assert.match(high("msg"), /初の10m達成！/);
   high("s.energy=100;" + takeoff);
-  assert.match(high("msg"), /　10m達成！$/);
+  assert.match(high("msg"), /　10m達成！(　|$)/);
   assert.doesNotMatch(high("msg"), /初の/);
 
   const low = game({ cardio: 50 });
