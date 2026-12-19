@@ -24,6 +24,8 @@ const fresh = () => ({
   lift: 0,
   air: 0,
   prizes: [0, 0],
+  birdfood: 0,
+  phoenix: false,
 });
 let tab = 0,
   task = null,
@@ -150,6 +152,7 @@ const cfg = {
   run: ["ランニング", 150, 18, 10, "cardio", 7],
   protein: ["プロテイン", 150, 0, 4],
   meal: ["食事", 300, 0, 9],
+  birdfood: ["鳥の餌", 500, 0, 6],
   sleep: ["睡眠", 0, 0, 6],
   work: ["アルバイト", 0, 15, 7],
   event: ["HYROX風大会", 500, 40, 14],
@@ -170,7 +173,7 @@ function reps(k) {
 const parts = { chest: "胸筋", back: "背中", legs: "脚力", cardio: "持久力" };
 const groups = [
   ["bench", "pull", "squat", "run"],
-  ["protein", "meal", "sleep", "work"],
+  ["protein", "meal", "birdfood", "sleep", "work"],
   ["event", "upgrade"],
 ];
 function migrate() {
@@ -190,6 +193,9 @@ function migrate() {
   s.day = Math.max(1, Math.floor(s.day));
   if (s.type !== "skinny" && s.type !== "heavy") s.type = "skinny";
   if (!Number.isInteger(s.eventDay) || s.eventDay > s.day) delete s.eventDay;
+  // Saves from before Ver.7.4 have no bird food count or phoenix flag.
+  s.birdfood = Math.floor(s.birdfood);
+  s.phoenix = s.phoenix === true;
   delete s.ledger;
   s.prizes = [s.glide, s.lift].map((record, i) =>
     Math.max(
@@ -217,6 +223,35 @@ const prizeTiers = [
 function prizeCount(k, record) {
   return prizeTiers[k].filter((t) => record >= t).length;
 }
+// Bird look: every 5 bird food meals adds a stage (up to 3), and the phoenix
+// (stage 4) needs 15 meals and Lv.90 in all four levels.
+const birdNames = ["人間", "ちょっと鳥", "かなり鳥", "ほぼ鳥", "フェニックス"];
+const phoenixFood = 15,
+  phoenixLevel = 90;
+function birdStage() {
+  return s.phoenix ? 4 : Math.min(3, Math.floor(s.birdfood / 5));
+}
+function phoenixReady() {
+  return (
+    s.birdfood >= phoenixFood &&
+    Object.keys(parts).every((p) => s[p] >= phoenixLevel)
+  );
+}
+function phoenixLeft() {
+  const left = [];
+  if (s.birdfood < phoenixFood)
+    left.push("鳥の餌あと" + (phoenixFood - s.birdfood) + "回");
+  const low = Object.keys(parts).filter((p) => s[p] < phoenixLevel);
+  if (low.length)
+    left.push(low.map((p) => parts[p]).join("・") + "をLv." + phoenixLevel);
+  return left.join("、");
+}
+// Returns true when the athlete evolves on this call.
+function evolve() {
+  if (s.phoenix || !phoenixReady()) return false;
+  s.phoenix = true;
+  return true;
+}
 loadState(readSave(key));
 function emergencyShift() {
   return s.hunger < 15 && s.money < 300;
@@ -236,6 +271,7 @@ function reason(k) {
   if (k === "work" && s.hunger < 15 && !emergencyShift())
     return "満腹度15以上が必要";
   if (k === "protein" && s.protein >= 3) return "タンパク質は十分";
+  if (k === "birdfood" && s.hunger >= 100) return "満腹";
   if (
     k === "meal" &&
     s.hunger === 100 &&
@@ -352,6 +388,15 @@ function render() {
     row("翼 Lv." + s.wing, wingNames[s.wing]) +
     row("離陸出力", Math.round((power() / 9.8) * 100) + "%") +
     "<hr>" +
+    row("鳥感", birdNames[birdStage()]) +
+    '<div class="sub">鳥の餌 ' +
+    s.birdfood +
+    "回 ・ " +
+    (s.phoenix
+      ? "進化済み"
+      : "フェニックスまで " +
+        (phoenixLeft() || "条件達成・次の睡眠か鳥の餌で進化")) +
+    "</div><hr>" +
     row("所持金", yen(s.money)) +
     '<div class="sub">収入 ' +
     yen(s.income) +
@@ -427,6 +472,11 @@ function render() {
           " ・ 体力−15",
         protein: "疲労−10・次の成長＋2",
         meal: "満腹＋45・体力＋25",
+        birdfood:
+          "満腹＋15 ・ " +
+          (birdStage() < 3
+            ? "鳥感アップまであと" + (5 - (s.birdfood % 5)) + "回"
+            : s.birdfood + "回食べた"),
         event: "体力−40・1日1回",
         upgrade: wingNames[s.wing + 1],
       };
@@ -515,6 +565,16 @@ function completeTask() {
     s.hunger = cap(s.hunger + 5);
     recover(10);
   }
+  if (k === "birdfood") {
+    const before = birdStage();
+    s.hunger = cap(s.hunger + 15);
+    s.birdfood++;
+    msg =
+      birdStage() > before
+        ? "鳥感が「" + birdNames[birdStage()] + "」に上がった！"
+        : "鳥の餌 " + s.birdfood + "回目。";
+    if (evolve()) msg = "フェニックスに進化した！";
+  }
   if (k === "meal") {
     s.hunger = cap(s.hunger + 45);
     s.energy = cap(s.energy + 25);
@@ -539,6 +599,7 @@ function completeTask() {
     s.energy = Math.max(s.energy, restEnergy());
     s.hunger = cap(s.hunger - 15);
     s.worked = 0;
+    if (evolve()) msg += "　フェニックスに進化した！";
   }
   if (k === "work") {
     const pay = wage();
@@ -603,6 +664,8 @@ function completeFlight() {
   s.energy -= f.k ? 15 : 10;
   for (let i = s.prizes[f.k]; i < n; i++) cash([500, 1000, 2000, 4000][i]);
   s.prizes[f.k] = Math.max(n, s.prizes[f.k]);
+  const ten = f.k && v >= 10,
+    firstTen = ten && s.lift < 10;
   if (f.k) {
     s.lift = Math.max(s.lift, v);
     s.air = Math.max(s.air, f.air);
@@ -612,7 +675,10 @@ function completeFlight() {
   msg =
     f.k && !v
       ? "離陸できなかった。" + takeoffTip(f)
-      : "競技終了：" + v.toFixed(1) + "m";
+      : "競技終了：" +
+        v.toFixed(1) +
+        "m" +
+        (firstTen ? "　初の10m達成！" : ten ? "　10m達成！" : "");
 }
 const groundEffect = 55;
 function advance(f, dt) {
@@ -637,6 +703,8 @@ function advance(f, dt) {
     if (!f.h) f.v = 0;
     else f.air += dt;
     f.peak = Math.max(f.peak, f.h);
+    // The time the flier first reached 10m, for the on-screen banner.
+    if (f.peak >= 10 && f.tenAt === undefined) f.tenAt = f.t;
   }
 }
 let last = performance.now(),

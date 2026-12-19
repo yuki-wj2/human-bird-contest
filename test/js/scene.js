@@ -481,7 +481,7 @@ function painted(k, p, t) {
   // The meal plays its frames forward then back at 10 per second. Its source
   // is not a loop (the figure slowly grows and the chopsticks only rise), so
   // jumping from the last frame to the first would flash.
-  if (k === "meal" && ready("meal")) {
+  if ((k === "meal" || k === "birdfood") && ready("meal")) {
     const n = art.meal.frames,
       i = Math.floor(t * 10) % (2 * n - 2);
     ellipse(320, 316, 58, 8, "#081b2a66");
@@ -516,14 +516,111 @@ function painted(k, p, t) {
   }
   return false;
 }
+// Bird look on the gym screen (birdStage in game.js): 1 crest, 2 feathered
+// wings on the back, 3 tail and beak, 4 phoenix in flame colours. The idle
+// figure (painted or drawn) has its head top near y 73 and shoulders near
+// y 126 at x 320; other poses only get feathers (or embers) in the air.
+const featherColors = [
+  ["#f7f1e1", "#b9a581"],
+  ["#ff9b2e", "#e1301c"],
+];
+function feather(x, y, len, angle, colors, width = 0.28) {
+  local(
+    x,
+    y,
+    () => {
+      shape(
+        `M0 0 Q${len * width} ${-len * 0.45} 0 ${-len}` +
+          ` Q${-len * width} ${-len * 0.45} 0 0Z`,
+        grad(0, 0, 0, -len, colors[1], colors[0]),
+      );
+      line([0, 0], [0, -len * 0.9], 1, "#00000033");
+    },
+    1,
+    angle,
+  );
+}
+function birdBack(stage, t) {
+  if (stage < 2) return;
+  const fire = stage === 4,
+    colors = featherColors[fire ? 1 : 0],
+    beat = Math.sin(t * (fire ? 5 : 2)) * 0.05;
+  if (fire) {
+    const glow = g.createRadialGradient(320, 170, 10, 320, 170, 170);
+    glow.addColorStop(0, "#ffb34688");
+    glow.addColorStop(1, "#ff450000");
+    ellipse(320, 170, 170, 160, glow);
+  }
+  const span = stage === 2 ? 0.75 : 1;
+  for (const d of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const angle = d * (0.55 + i * 0.26 + beat),
+        len = (78 - i * 6) * span * (fire ? 1.15 : 1);
+      feather(320 + d * 20, 140 + i * 6, len, angle, colors);
+    }
+  }
+  if (stage >= 3)
+    for (let i = -2; i <= 2; i++)
+      feather(320, 210, fire ? 120 : 95, Math.PI + i * 0.22, colors, 0.22);
+}
+function birdFront(stage, t) {
+  if (stage < 1) return;
+  const fire = stage === 4,
+    colors = featherColors[fire ? 1 : 0];
+  for (let i = -1; i <= 1; i++)
+    feather(
+      320 + i * 5,
+      78,
+      (fire ? 34 : 26) - Math.abs(i) * 6,
+      i * 0.35 + Math.sin(t * 3) * 0.05,
+      colors,
+    );
+  if (stage >= 3)
+    poly(
+      [
+        [313, 91],
+        [327, 91],
+        [320, 102],
+      ],
+      fire ? "#ffd34d" : "#f2b33d",
+    );
+}
+// Feathers drift down (embers rise for the phoenix) around other poses.
+function birdAir(stage, t) {
+  if (stage < 1) return;
+  const fire = stage === 4;
+  for (let i = 0; i < stage * 2; i++) {
+    const u = (t * 0.12 + i * 0.37) % 1,
+      x = 250 + ((i * 53) % 140) + Math.sin(t * 1.3 + i) * 12,
+      y = fire ? 300 - u * 260 : 60 + u * 250;
+    if (fire) ellipse(x, y, 3, 3, i % 2 ? "#ffd34dcc" : "#ff6a1fcc");
+    else feather(x, y, 14, Math.sin(t * 2 + i) * 0.8, featherColors[0]);
+  }
+}
 function athlete(k, p, t) {
+  const stage = birdStage();
+  if (k === "idle") birdBack(stage, t);
+  figure(k, p, t);
+  if (k === "idle") birdFront(stage, t);
+  else birdAir(stage, t);
+  if (k === "birdfood")
+    for (let i = 0; i < 6; i++)
+      ellipse(
+        290 + i * 11,
+        300 - ((t * 40 + i * 13) % 60),
+        2.5,
+        1.8,
+        "#e8c76a",
+      );
+}
+function figure(k, p, t) {
   if (painted(k, p, t)) return;
   let bulk = s.type === "heavy" ? Math.max(0, 14 - s.fat * 0.18) : 0;
   let shoulder = 19 + s.back * 0.16 + bulk * 0.7,
     waist = 14 + bulk * 1.45 + s.legs * 0.04,
     arm = 5 + s.chest * 0.063 + s.back * 0.02 + bulk * 0.32,
     leg = 8 + s.legs * 0.09 + bulk * 0.48;
-  if (k === "meal" || k === "protein")
+  if (k === "meal" || k === "protein" || k === "birdfood")
     return nutrition(k === "protein", t / task.a[3], arm, leg, bulk);
   if (k === "run" || k === "event") return race(k, t, arm, leg, bulk);
   let squat = k === "squat",
@@ -960,6 +1057,25 @@ function pilot(f, air) {
   const swing = 0.33 * Math.sin(phase) - 0.025;
   const angle = rest + (swing - rest) * f.stroke;
   const flex = -0.045 + (0.045 + 0.115 * Math.sin(phase - 0.9)) * f.stroke;
+  const stage = birdStage(),
+    colors = featherColors[stage === 4 ? 1 : 0];
+  if (stage === 4) {
+    const glow = g.createRadialGradient(0, 10, 5, 0, 10, 120);
+    glow.addColorStop(0, "#ffb346aa");
+    glow.addColorStop(1, "#ff450000");
+    ellipse(0, 10, 120, 110, glow);
+    for (let i = -2; i <= 2; i++)
+      feather(
+        0,
+        40,
+        70 + Math.sin(f.t * 9 + i) * 10,
+        Math.PI + i * 0.2,
+        colors,
+        0.24,
+      );
+  } else if (stage >= 3)
+    for (let i = -1; i <= 1; i++)
+      feather(0, 40, 40, Math.PI + i * 0.25, colors, 0.24);
   for (let d of [-1, 1]) {
     g.save();
     g.scale(d, 1);
@@ -1006,6 +1122,48 @@ function pilot(f, air) {
     grad(-13, 0, 13, 0, "#e26123", "#ffe998"),
   );
   line([-2, -28], [-1, -17], 3, "#fffce4");
+  if (stage >= 1)
+    for (let i = -1; i <= 1; i++)
+      feather(
+        i * 4,
+        -28,
+        (stage === 4 ? 26 : 18) - Math.abs(i) * 5,
+        i * 0.4,
+        colors,
+      );
+  if (stage >= 3)
+    poly(
+      [
+        [-5, -9],
+        [5, -9],
+        [0, -1],
+      ],
+      stage === 4 ? "#ffd34d" : "#f2b33d",
+    );
+}
+// Shown from the moment a takeoff first reaches 10m until it lands.
+function tenBanner(f) {
+  const age = f.t - (f.tenAt ?? f.t),
+    pop = 1 + 0.35 * Math.exp(-age * 5);
+  local(
+    320,
+    100,
+    () => {
+      g.fillStyle = "#10253ee6";
+      g.beginPath();
+      g.roundRect(-92, -26, 184, 52, 14);
+      g.fill();
+      g.strokeStyle = "#ffcb65";
+      g.lineWidth = 3;
+      g.stroke();
+      g.save();
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      label("10m達成！", 0, 2, 28, "#ffe1a5");
+      g.restore();
+    },
+    pop,
+  );
 }
 function sky(f) {
   const bg = scenery[f.k];
@@ -1039,6 +1197,7 @@ function sky(f) {
   label(f.k ? "高度" : "距離", 39, 44, 16, "#ffe1a5");
   label((f.k ? f.h : f.z).toFixed(1) + " m", 82, 45, 19);
   g.restore();
+  if (f.k && f.peak >= 10) tenBanner(f);
 }
 function draw() {
   g.setTransform(2, 0, 0, 2, 0, 0);
