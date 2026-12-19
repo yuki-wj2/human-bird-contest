@@ -1,0 +1,299 @@
+"""開発版（test/）の選手画像 test/art/athlete-*.webp を、元の絵から作り直す。
+
+使い方（リポジトリの一番上で）:
+    python3 tools/make_athlete_art.py 元の絵のフォルダ
+    python3 tools/make_athlete_art.py 元の絵のフォルダ --only work meal
+    python3 tools/make_athlete_art.py 元の絵のフォルダ --out /tmp/check
+    python3 tools/make_athlete_art.py 元の絵のフォルダ --out art   # 正式版用
+
+正式版（Ver.7.3 から）はリポジトリ直下の art/ に同じ画像を置き、js/scene.js に
+同じ art 表を持つ。開発版で確かめてから正式版へ移すときは、--out art で作り直すか
+test/art/ からコピーし、js/scene.js の値と artVersion もそろえる。
+
+元の絵（SOURCES の一覧にあるファイル）は大きいのでリポジトリに入れていない。
+同じ名前で一つのフォルダに置いて渡す。必要なもの: Python 3, numpy, Pillow,
+アルバイトの動画には ffmpeg。
+
+画像を差し替えたら、test/js/scene.js の art 表の位置合わせの値（ax, ay, s,
+frames, fw, fh）を、このスクリプトが最後に表示する値に合わせ、同じファイルの
+artVersion を 1 つ上げる（ブラウザに古い画像が残らないように）。
+
+大きさの決め方: ゲームは 640x360 の画面に描く。1728x2304 の立ち姿の絵では、
+選手の頭から足まで（2114 px）を画面上で 246 px にする。つまり
+K = 246 / 2114（画面 px / 元の絵 px）。画像は画面の 2 倍の細かさで保存し、
+scene.js では s: 0.5 で描く。
+"""
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+from collections import deque
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+# 役割 → 元の絵のファイル名（アップロードされたときの名前）
+SOURCES = {
+    "idle": "524c6b85-image.png",  # 待機（細身）透明背景 1728x2304
+    "idle-muscular": "d1d63e63-image.png",  # 待機（筋肉質）
+    "pull-1": "0c7cfffb-image.png",  # 懸垂・ぶら下がり
+    "pull-2": "c7ba9bd8-image.png",  # 懸垂・引き上げ
+    "squat": "d4973f2e-image.gif",  # スクワット GIF（黒背景・30 コマ）
+    "bench-1": "523a3626-image.jpg",  # ベンチ・腕を伸ばす（白背景）
+    "bench-2": "211a8a57-image.jpg",  # ベンチ・胸まで下ろす
+    "sleep": "750fe592-image.jpg",  # 睡眠（白背景）
+    "protein": "edc0b305-image.png",  # プロテイン（透明背景）
+    "meal": "e08d7101-image.gif",  # 食事 GIF（白背景）
+    "run-1": "e409fb55-image.png",  # ランニング・ストライド 1
+    "run-2": "b132f459-image.png",  # ランニング・ストライド 2
+    "work": "982d12b1-authenticated_video_3ed2b3a00cb22c6cc1cfb0909e382859b3679666216c0bc4bf0b19562e909dfe.mp4",  # アルバイト動画 1280x720 24fps
+}
+
+K = 246 / 2114
+IDLE_HEIGHT = (2228 - 126) * K  # 待機の選手の頭から足まで（画面 px）
+BENCH_K = 340 * K / 130  # 白背景の横長の絵: 頭の大きさから合わせる
+
+
+def save(im, name):
+    im.save(OUT / name, "WEBP", quality=88, method=6)
+
+
+def resized(im, s):
+    return im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
+
+
+def flood_background(cand):
+    """背景 = 背景色に近い画素のうち、絵の縁から途切れずにつながっているもの。"""
+    h, w = cand.shape
+    bg = np.zeros_like(cand)
+    q = deque()
+    edge = [(y, x) for x in range(w) for y in (0, h - 1)]
+    edge += [(y, x) for y in range(h) for x in (0, w - 1)]
+    for y, x in edge:
+        if cand[y, x] and not bg[y, x]:
+            bg[y, x] = True
+            q.append((y, x))
+    while q:
+        y, x = q.popleft()
+        for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+            if 0 <= yy < h and 0 <= xx < w and cand[yy, xx] and not bg[yy, xx]:
+                bg[yy, xx] = True
+                q.append((yy, xx))
+    return bg
+
+
+def keep_big(fg, frac=0.01):
+    """小さなごみを消し、いちばん大きな塊の frac 以上の塊だけ残す。"""
+    h, w = fg.shape
+    lab = np.zeros(fg.shape, np.int32)
+    sizes = [0]
+    n = 0
+    for y0, x0 in zip(*np.nonzero(fg)):
+        if lab[y0, x0]:
+            continue
+        n += 1
+        lab[y0, x0] = n
+        q = deque([(y0, x0)])
+        c = 0
+        while q:
+            y, x = q.popleft()
+            c += 1
+            for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= yy < h and 0 <= xx < w and fg[yy, xx] and not lab[yy, xx]:
+                    lab[yy, xx] = n
+                    q.append((yy, xx))
+        sizes.append(c)
+    big = max(sizes)
+    keep = [i for i, c in enumerate(sizes) if i and c >= big * frac]
+    return np.isin(lab, keep)
+
+
+def cutout(rgb, cand):
+    """cand（背景色に近い画素）から背景を抜き、縁を少しぼかした RGBA 画像を返す。"""
+    fg = keep_big(~flood_background(cand))
+    a = Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))
+    im = Image.fromarray(rgb.astype(np.uint8)).convert("RGBA")
+    im.putalpha(a)
+    return im
+
+
+def white_bg(rgb, light, spread):
+    return (rgb.min(2) >= light) & (rgb.max(2) - rgb.min(2) <= spread)
+
+
+def bbox(alpha, t=32):
+    ys, xs = np.nonzero(np.asarray(alpha) > t)
+    return xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+
+
+def rgb_of(im):
+    return np.asarray(im.convert("RGB")).astype(int)
+
+
+def sheet_of(frames, fw, fh):
+    sheet = Image.new("RGBA", (fw * len(frames), fh))
+    for i, f in enumerate(frames):
+        sheet.paste(f, (i * fw, 0))
+    return sheet
+
+
+def make_idle(name):
+    # 細身と筋肉質は同じ切り抜き枠にして、切り替えても位置がずれないようにする
+    box = (498, 120, 1230, 2234)
+    s = 2 * K
+    save(resized(Image.open(SRC / SOURCES[name]).convert("RGBA").crop(box), s), f"athlete-{name}.webp")
+    # 位置合わせ: 足の裏、元の絵の横の中央（864）
+    return {"ax": (864 - box[0]) * s, "ay": (2228 - box[1]) * s, "s": 0.5}
+
+
+def make_pull(name):
+    # 懸垂は、バーを握る拳の上端で位置を合わせる（2 枚で拳の位置が動かない）
+    im = Image.open(SRC / SOURCES[name]).convert("RGBA")
+    x0, y0, x1, y1 = bbox(im.getchannel("A"))
+    A = np.asarray(im.getchannel("A"))
+    fist_top = np.nonzero((A[:, 380:560] > 32).any(1))[0].min()
+    s = 2 * K
+    save(resized(im.crop((x0, y0, x1, y1)), s), f"athlete-{name}.webp")
+    return {"ax": (864 - x0) * s, "ay": (fist_top - y0) * s, "s": 0.5}
+
+
+def make_squat():
+    # 黒背景の 30 コマ GIF。頭がいちばん低いコマまで（しゃがむ動き）を使い、
+    # ゲーム側で立つ動きは逆再生する。
+    g = Image.open(SRC / SOURCES["squat"])
+    frames = []
+    for i in range(g.n_frames):
+        g.seek(i)
+        rgb = rgb_of(g)
+        frames.append(cutout(rgb, rgb.max(2) <= 12))
+    # 頭の上端: 真ん中の列だけで見る（プレートを拾わないように）
+    tops = [np.nonzero((np.asarray(f.getchannel("A"))[:, 150:210] > 32).any(1))[0].min() for f in frames]
+    down = frames[: int(np.argmax(tops)) + 1]
+    boxes = [bbox(f.getchannel("A")) for f in down]
+    x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
+    feet = np.nonzero((np.asarray(down[0].getchannel("A")) > 32).any(1))[0].max()
+    fw, fh = x1 - x0, y1 - y0
+    save(sheet_of([f.crop((x0, y0, x1, y1)) for f in down], fw, fh), "athlete-squat.webp")
+    return {"ax": 180 - x0, "ay": feet - y0, "s": IDLE_HEIGHT / (feet - tops[0]),
+            "frames": len(down), "fw": fw, "fh": fh}
+
+
+def make_bench(name):
+    rgb = rgb_of(Image.open(SRC / SOURCES[name]))
+    im = cutout(rgb, white_bg(rgb, 232, 14))
+    box = (180, 20, 1110, 740)
+    s = 2 * BENCH_K
+    save(resized(im.crop(box), s), f"athlete-{name}.webp")
+    return {"ax": (740 - box[0]) * s, "ay": (728 - box[1]) * s, "s": 0.5}
+
+
+def make_sleep():
+    rgb = rgb_of(Image.open(SRC / SOURCES["sleep"]))
+    im = cutout(rgb, white_bg(rgb, 232, 14))
+    x0, y0, x1, y1 = 54, 151, 1268, 675
+    s = 2 * BENCH_K
+    save(resized(im.crop((x0, y0, x1, y1)), s), "athlete-sleep.webp")
+    # 位置合わせ: 横は中央、縦はベッドの脚の下（674）
+    return {"ax": ((x1 - x0) / 2) * s, "ay": (674 - y0) * s, "s": 0.5}
+
+
+def make_protein():
+    box = (420, 120, 1180, 2234)
+    s = 2 * K
+    save(resized(Image.open(SRC / SOURCES["protein"]).convert("RGBA").crop(box), s), "athlete-protein.webp")
+    return {"ax": (864 - box[0]) * s, "ay": (2228 - box[1]) * s, "s": 0.5}
+
+
+def make_meal():
+    # 白背景の GIF。10 コマ目は途中で切れているので 9 コマだけ使う。
+    # ゲーム側では、最後から最初に飛ぶと点滅するので往復再生する。
+    g = Image.open(SRC / SOURCES["meal"])
+    frames = []
+    for i in range(9):
+        g.seek(i)
+        rgb = rgb_of(g)
+        frames.append(cutout(rgb, white_bg(rgb, 236, 12)))
+    boxes = [bbox(f.getchannel("A")) for f in frames]
+    x0, y0 = min(b[0] for b in boxes) - 2, min(b[1] for b in boxes) - 2
+    x1, y1 = max(b[2] for b in boxes) + 2, max(b[3] for b in boxes) + 2
+    A = np.asarray(frames[0].getchannel("A"))
+    rows = np.nonzero((A > 32).any(1))[0]
+    top, feet = rows.min(), rows.max()
+    low = np.nonzero(A[feet - 40 : feet + 1] > 32)[1]
+    cx = (low.min() + low.max()) / 2
+    s = 2 * IDLE_HEIGHT / (feet - top)
+    fw, fh = round((x1 - x0) * s), round((y1 - y0) * s)
+    save(sheet_of([f.crop((x0, y0, x1, y1)).resize((fw, fh), Image.LANCZOS) for f in frames], fw, fh),
+         "athlete-meal.webp")
+    return {"ax": (cx - x0) * s, "ay": (feet - y0) * s, "s": 0.5, "frames": 9, "fw": fw, "fh": fh}
+
+
+def make_run():
+    # 透明背景の 2 枚。タンクトップの高さから大きさを合わせる。
+    ims = [Image.open(SRC / SOURCES[n]).convert("RGBA") for n in ("run-1", "run-2")]
+    rk = (1202 - 505) * K / ((862 - 346 + 859 - 345) / 2)
+    x0, y0, x1, y1 = 580, 80, 1800, 1610
+    s = 2 * rk
+    fw, fh = round((x1 - x0) * s), round((y1 - y0) * s)
+    save(sheet_of([im.crop((x0, y0, x1, y1)).resize((fw, fh), Image.LANCZOS) for im in ims], fw, fh),
+         "athlete-run.webp")
+    # 横の位置合わせは、2 枚のタンクトップの中心の平均（元の絵で x = 1104 付近）
+    return {"ax": 209.6, "ay": (1603 - y0) * s, "s": 0.5, "frames": 2, "fw": fw, "fh": fh}
+
+
+def make_work():
+    # 動画（灰色背景）の 98〜125 コマ目は、最後と最初がほぼ同じでつながる。
+    # 1 コマおきに 14 コマ使い、ゲーム側で毎秒 12 コマで繰り返す。
+    bg = np.array([197, 193, 187])
+    crop = (490, 20, 790, 725)
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(SRC / SOURCES["work"]),
+                        f"{tmp}/f_%03d.png"], check=True)
+        cuts = []
+        for i in range(98, 126, 2):
+            rgb = rgb_of(Image.open(f"{tmp}/f_{i + 1:03d}.png"))[crop[1] : crop[3], crop[0] : crop[2]]
+            cuts.append(cutout(rgb, np.abs(rgb - bg).max(2) <= 18))
+    al = np.array([np.asarray(c)[:, :, 3] for c in cuts])
+    ys, xs = np.nonzero(al.max(0) > 20)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    s = 492 / 674  # 待機の画像（高さ 492）と同じ背丈にする。動画の選手は約 674 px
+    fw, fh = round((x1 - x0) * s), round((y1 - y0) * s)
+    save(sheet_of([c.crop((x0, y0, x1, y1)).resize((fw, fh), Image.LANCZOS) for c in cuts], fw, fh),
+         "athlete-work.webp")
+    return {"ax": fw / 2, "ay": fh, "s": 0.5, "frames": len(cuts), "fw": fw, "fh": fh}
+
+
+MAKERS = {
+    "idle": lambda: make_idle("idle"),
+    "idle-muscular": lambda: make_idle("idle-muscular"),
+    "pull-1": lambda: make_pull("pull-1"),
+    "pull-2": lambda: make_pull("pull-2"),
+    "squat": make_squat,
+    "bench-1": lambda: make_bench("bench-1"),
+    "bench-2": lambda: make_bench("bench-2"),
+    "sleep": make_sleep,
+    "protein": make_protein,
+    "meal": make_meal,
+    "run": make_run,
+    "work": make_work,
+}
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="選手画像 test/art/athlete-*.webp を作り直す")
+    ap.add_argument("src", type=Path, help="元の絵を置いたフォルダ")
+    ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parent.parent / "test" / "art")
+    ap.add_argument("--only", nargs="+", choices=list(MAKERS), help="作る画像を選ぶ（省略するとすべて）")
+    args = ap.parse_args()
+    SRC, OUT = args.src, args.out
+    OUT.mkdir(parents=True, exist_ok=True)
+    spec = {}
+    for name in args.only or MAKERS:
+        print("作成中:", name, file=sys.stderr)
+        spec[name] = {k: round(float(v), 2) if isinstance(v, float) or k in ("ax", "ay", "s") else int(v)
+                      for k, v in MAKERS[name]().items()}
+    print("scene.js の art 表に入れる値:")
+    for name, v in spec.items():
+        print(f'  "{name}": {json.dumps(v)},')
