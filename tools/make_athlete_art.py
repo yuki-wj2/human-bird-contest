@@ -46,8 +46,7 @@ SOURCES = {
     "sleep": "750fe592-image.jpg",  # 睡眠（白背景）
     "protein": "edc0b305-image.png",  # プロテイン（透明背景）
     "meal": "e08d7101-image.gif",  # 食事 GIF（白背景）
-    "run-1": "e409fb55-image.png",  # ランニング・ストライド 1
-    "run-2": "b132f459-image.png",  # ランニング・ストライド 2
+    "run": "0a85748d-image.gif",  # ランニング GIF（薄いベージュの背景・30 コマ）
     "work": "982d12b1-authenticated_video_3ed2b3a00cb22c6cc1cfb0909e382859b3679666216c0bc4bf0b19562e909dfe.mp4",  # アルバイト動画 1280x720 24fps
 }
 
@@ -108,6 +107,30 @@ def keep_big(fg, frac=0.01):
     big = max(sizes)
     keep = [i for i, c in enumerate(sizes) if i and c >= big * frac]
     return np.isin(lab, keep)
+
+
+def keep_regions(mask, min_size):
+    """mask の塊のうち、min_size 画素以上のものだけを残す。"""
+    h, w = mask.shape
+    seen = np.zeros_like(mask)
+    out = np.zeros_like(mask)
+    for y0, x0 in zip(*np.nonzero(mask)):
+        if seen[y0, x0]:
+            continue
+        seen[y0, x0] = True
+        q = deque([(y0, x0)])
+        px = []
+        while q:
+            y, x = q.popleft()
+            px.append((y, x))
+            for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= yy < h and 0 <= xx < w and mask[yy, xx] and not seen[yy, xx]:
+                    seen[yy, xx] = True
+                    q.append((yy, xx))
+        if len(px) >= min_size:
+            ys, xs = zip(*px)
+            out[list(ys), list(xs)] = True
+    return out
 
 
 def cutout(rgb, cand):
@@ -232,16 +255,30 @@ def make_meal():
 
 
 def make_run():
-    # 透明背景の 2 枚。タンクトップの高さから大きさを合わせる。
-    ims = [Image.open(SRC / SOURCES[n]).convert("RGBA") for n in ("run-1", "run-2")]
-    rk = (1202 - 505) * K / ((862 - 346 + 859 - 345) / 2)
-    x0, y0, x1, y1 = 580, 80, 1800, 1610
-    s = 2 * rk
-    fw, fh = round((x1 - x0) * s), round((y1 - y0) * s)
-    save(sheet_of([im.crop((x0, y0, x1, y1)).resize((fw, fh), Image.LANCZOS) for im in ims], fw, fh),
-         "athlete-run.webp")
-    # 横の位置合わせは、2 枚のタンクトップの中心の平均（元の絵で x = 1104 付近）
-    return {"ax": 209.6, "ay": (1603 - y0) * s, "s": 0.5, "frames": 2, "fw": fw, "fh": fh}
+    # その場で走る GIF（640x360・30 コマ）。5〜28 コマ目の 24 コマで 2 歩になり、
+    # 28 コマ目は 4 コマ目とほぼ同じなので、ゲーム側でそのまま繰り返せる。
+    # 背景は明るいベージュで、床の影は少し暗い。腕と胴の間に囲まれた明るい
+    # すき間も背景として抜く。各コマの上下の位置は元の動画のまま（着地の
+    # コマで靴底が y = 358、跳んでいるコマでは浮く）。
+    g = Image.open(SRC / SOURCES["run"])
+    frames = []
+    for i in range(4, 28):
+        g.seek(i)
+        rgb = rgb_of(g)
+        bg = flood_background((rgb.min(2) >= 165) & (rgb[:, :, 0] - rgb[:, :, 2] <= 50))
+        gap = keep_regions((rgb.min(2) >= 226) & (rgb.max(2) - rgb.min(2) <= 22) & ~bg, 25)
+        fg = keep_big(~(bg | gap), 0.2)
+        a = Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))
+        im = Image.fromarray(rgb.astype(np.uint8)).convert("RGBA")
+        im.putalpha(a)
+        frames.append(im)
+    x0, y0, x1, y1 = 144, 6, 414, 360
+    fw, fh = x1 - x0, y1 - y0
+    save(sheet_of([f.crop((x0, y0, x1, y1)) for f in frames], fw, fh), "athlete-run.webp")
+    # 元の大きさのまま保存し、s で縮める。頭から靴底まで約 349 px を、立ち姿の
+    # 待機（246 px）に合わせて画面で約 237 px にする。横はタンクトップの中心
+    # （x = 292 付近）、縦は着地した靴底（y = 358）を基準にする。
+    return {"ax": 292 - x0, "ay": 358 - y0, "s": 0.68, "frames": len(frames), "fw": fw, "fh": fh}
 
 
 def make_work():
