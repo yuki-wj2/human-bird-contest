@@ -28,20 +28,26 @@ function canvasContext(texts) {
 }
 function game(data, store = new Map(), withScene = false) {
   if (data) store.set(saveKey, JSON.stringify(data));
-  const texts = [];
+  const texts = [],
+    created = [];
   const ctx = canvasContext(texts);
-  const element = () => ({
-    append() {},
-    replaceChildren() {},
-    setAttribute() {},
-    getContext: () => ctx,
-  });
+  const element = () => {
+    const e = {
+      append() {},
+      replaceChildren() {},
+      setAttribute() {},
+      getContext: () => ctx,
+    };
+    created.push(e);
+    return e;
+  };
   const context = vm.createContext({
     document: { getElementById: element, createElement: element },
     window: { addEventListener() {} },
     performance: { now: () => 0 },
     requestAnimationFrame() {},
     texts,
+    created,
     Path2D: class {},
     Image: class {
       complete = false;
@@ -123,29 +129,57 @@ test("the bird look rises every 5 meals and stops at stage 3", () => {
   assert.equal(run("s.phoenix"), false);
 });
 
-test("phoenix needs 15 bird food and every level at 90 or more", () => {
+test("meeting the phoenix conditions offers a button instead", () => {
   const strong = "s.chest=90;s.back=95;s.legs=100;s.cardio=90;";
-  const run = game({});
+  const db = new Map();
+  const run = game({}, db);
   run(strong + "for(let i=0;i<14;i++){" + eat + "}");
-  assert.equal(run("s.phoenix"), false);
+  assert.equal(run("canEvolve()"), false);
   run(eat);
+  // The 15th meal does not evolve by itself.
+  assert.equal(run("s.phoenix"), false);
+  assert.equal(run("birdStage()"), 3);
+  assert.equal(run("canEvolve()"), true);
+  assert.match(run("msg"), /フェニックスに進化できる/);
+  run("tab=1;render()");
+  assert.ok(
+    run("created.some((e)=>e.textContent==='フェニックスに進化する')"),
+  );
+  // Choosing it evolves and the choice is kept in the save.
+  run("evolve()");
   assert.equal(run("s.phoenix"), true);
   assert.equal(run("birdStage()"), 4);
-  assert.equal(run("msg"), "フェニックスに進化した！");
+  assert.match(run("msg"), /フェニックスに進化した！/);
+  assert.equal(JSON.parse(db.get(saveKey)).phoenix, true);
+  assert.equal(game(null, db)("birdStage()"), 4);
+  run("created.length=0;tab=1;render()");
+  assert.ok(
+    !run("created.some((e)=>e.textContent==='フェニックスに進化する')"),
+  );
+});
 
-  // One level short: no phoenix until sleep brings it to 90.
+test("the evolve button is hidden until every condition is met", () => {
+  const strong = "s.chest=90;s.back=95;s.legs=100;s.cardio=90;";
   const low = game({});
   low(strong + "s.cardio=88;for(let i=0;i<15;i++){" + eat + "}");
-  assert.equal(low("s.phoenix"), false);
+  assert.equal(low("canEvolve()"), false);
   assert.match(low("phoenixLeft()"), /持久力をLv\.90/);
+  low("evolve()");
+  assert.equal(low("s.phoenix"), false);
+  low("created.length=0;tab=1;render()");
+  assert.ok(
+    !low("created.some((e)=>e.textContent==='フェニックスに進化する')"),
+  );
+  // Sleep brings the last level to 90: still no evolution until chosen.
   low("s.pending.cardio=2;s.hunger=60;start('sleep');finish()");
   assert.equal(low("s.cardio"), 90);
+  assert.equal(low("s.phoenix"), false);
+  assert.match(low("msg"), /フェニックスに進化できる/);
+  // Cancelling the confirmation keeps the athlete as they are.
+  low("confirm=()=>false;evolve()");
+  assert.equal(low("s.phoenix"), false);
+  low("confirm=()=>true;evolve()");
   assert.equal(low("s.phoenix"), true);
-  assert.match(low("msg"), /フェニックスに進化した！/);
-  // The evolution is kept in the save.
-  const db = new Map();
-  game({ phoenix: true, birdfood: 15 }, db);
-  assert.equal(game(null, db)("birdStage()"), 4);
 });
 
 test("a takeoff reaching 10m says 10m達成 and a lower one does not", () => {

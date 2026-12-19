@@ -559,9 +559,17 @@ function birdBack(stage, t) {
       feather(320 + d * 20, 140 + i * 6, len, angle, colors);
     }
   }
+  // Tail feathers fan out behind the hips, past the legs on both sides.
   if (stage >= 3)
-    for (let i = -2; i <= 2; i++)
-      feather(320, 210, fire ? 120 : 95, Math.PI + i * 0.22, colors, 0.22);
+    for (let i = -3; i <= 3; i++)
+      feather(
+        320,
+        212,
+        (fire ? 95 : 72) - Math.abs(i) * 4,
+        Math.PI + i * 0.3,
+        colors,
+        0.22,
+      );
 }
 function birdFront(stage, t) {
   if (stage < 1) return;
@@ -570,17 +578,18 @@ function birdFront(stage, t) {
   for (let i = -1; i <= 1; i++)
     feather(
       320 + i * 5,
-      78,
+      82,
       (fire ? 34 : 26) - Math.abs(i) * 6,
       i * 0.35 + Math.sin(t * 3) * 0.05,
       colors,
     );
+  // A small beak over the nose, below the eyes.
   if (stage >= 3)
     poly(
       [
-        [313, 91],
-        [327, 91],
-        [320, 102],
+        [315, 98],
+        [325, 98],
+        [320, 106],
       ],
       fire ? "#ffd34d" : "#f2b33d",
     );
@@ -1064,6 +1073,16 @@ function pilot(f, air) {
     glow.addColorStop(0, "#ffb346aa");
     glow.addColorStop(1, "#ff450000");
     ellipse(0, 10, 120, 110, glow);
+    // Flame feathers fan out behind the wings.
+    for (const d of [-1, 1])
+      for (let i = 0; i < 7; i++)
+        feather(
+          d * 12,
+          8,
+          (125 - i * 9) * (1 + Math.sin(f.t * 8 + i) * 0.05),
+          d * (0.2 + i * 0.2),
+          colors,
+        );
     for (let i = -2; i <= 2; i++)
       feather(
         0,

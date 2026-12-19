@@ -246,12 +246,23 @@ function phoenixLeft() {
     left.push(low.map((p) => parts[p]).join("・") + "をLv." + phoenixLevel);
   return left.join("、");
 }
-// Returns true when the athlete evolves on this call.
+// Meeting the conditions only offers the evolution: the player chooses it
+// with the 「フェニックスに進化する」 button.
+const canEvolve = () => !s.phoenix && phoenixReady();
 function evolve() {
-  if (s.phoenix || !phoenixReady()) return false;
-  s.phoenix = true;
-  return true;
+  if (writing || syncState() || task || flight || !canEvolve()) return;
+  if (
+    typeof confirm === "function" &&
+    !confirm("フェニックスに進化しますか？（元の姿には戻れません）")
+  )
+    return;
+  commit(() => {
+    if (!canEvolve()) return;
+    s.phoenix = true;
+    msg = "フェニックスに進化した！ 炎の翼で空を目指そう。";
+  });
 }
+const evolveNote = "フェニックスに進化できる！ ボタンで進化しよう。";
 loadState(readSave(key));
 function emergencyShift() {
   return s.hunger < 15 && s.money < 300;
@@ -291,6 +302,7 @@ const total = () => Object.values(s.pending).reduce((a, b) => a + b, 0);
 const growth = (p) =>
   Math.round(s.pending[p] * (s.hunger >= 40 ? 1 : s.hunger >= 15 ? 0.75 : 0.5));
 function thought() {
+  if (canEvolve()) return evolveNote;
   if (s.energy < 15 && s.money < 300) return "ひと眠りして、明日はバイトだ。";
   if (emergencyShift() && can("work"))
     return "短時間のバイトで食事代を稼ごう。";
@@ -395,7 +407,7 @@ function render() {
     (s.phoenix
       ? "進化済み"
       : "フェニックスまで " +
-        (phoenixLeft() || "条件達成・次の睡眠か鳥の餌で進化")) +
+        (phoenixLeft() || "条件達成・ボタンで進化できます")) +
     "</div><hr>" +
     row("所持金", yen(s.money)) +
     '<div class="sub">収入 ' +
@@ -459,6 +471,13 @@ function render() {
     };
     $("tabs").append(b);
   });
+  if (tab < 3 && canEvolve())
+    btn(
+      "フェニックスに進化する",
+      evolve,
+      false,
+      "鳥の餌" + phoenixFood + "回・全レベル" + phoenixLevel + "以上を達成",
+    ).className = "evolve";
   if (tab < 3)
     for (let k of groups[tab]) {
       const [label, , energy, , part] = cfg[k];
@@ -573,7 +592,7 @@ function completeTask() {
       birdStage() > before
         ? "鳥感が「" + birdNames[birdStage()] + "」に上がった！"
         : "鳥の餌 " + s.birdfood + "回目。";
-    if (evolve()) msg = "フェニックスに進化した！";
+    if (canEvolve()) msg += "　" + evolveNote;
   }
   if (k === "meal") {
     s.hunger = cap(s.hunger + 45);
@@ -599,7 +618,7 @@ function completeTask() {
     s.energy = Math.max(s.energy, restEnergy());
     s.hunger = cap(s.hunger - 15);
     s.worked = 0;
-    if (evolve()) msg += "　フェニックスに進化した！";
+    if (canEvolve()) msg += "　" + evolveNote;
   }
   if (k === "work") {
     const pay = wage();
