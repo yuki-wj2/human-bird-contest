@@ -236,3 +236,22 @@ test("every scene draws at each bird stage without errors", () => {
     run("flight=null;fly(0);flight.t=1;draw();flight=null");
   }
 });
+
+test("after evolving, the phoenix replaces the athlete and the airfoil", () => {
+  for (const [phoenix, drawn] of [
+    [false, true],
+    [true, false],
+  ]) {
+    const run = game({ birdfood: 15, phoenix }, new Map(), true);
+    run(
+      "var used=[];const f0=figure,a0=airfoil;" +
+        "figure=(...x)=>{used.push('figure');f0(...x)};" +
+        "airfoil=(...x)=>{used.push('airfoil');a0(...x)};",
+    );
+    run("tab=0;draw()");
+    run("task={k:'bench',a:[...cfg.bench],t:1,n:5};draw();task=null");
+    run("fly(1);flight.t=1;draw();flight=null");
+    assert.equal(run("used.includes('figure')"), drawn);
+    assert.equal(run("used.includes('airfoil')"), drawn);
+  }
+});
