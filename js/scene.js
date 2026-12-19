@@ -389,7 +389,7 @@ function nutrition(drink, q, arm, leg, bulk) {
 // ax/ay is the anchor in image pixels, s the canvas scale, and a sheet of
 // frames sets frames/fw/fh. A pose whose images have not loaded is drawn.
 // Bump when any athlete image changes, so browsers do not keep an old one.
-const artVersion = 1;
+const artVersion = 2;
 const art = {
   idle: { ax: 85.18, ay: 490.6, s: 0.5 },
   "idle-muscular": { ax: 85.18, ay: 490.6, s: 0.5 },
@@ -401,7 +401,7 @@ const art = {
   sleep: { ax: 369.47, ay: 318.34, s: 0.5 },
   protein: { ax: 103.34, ay: 490.6, s: 0.5 },
   meal: { ax: 85.48, ay: 494.29, s: 0.5, frames: 9, fw: 166, fh: 500 },
-  run: { ax: 209.6, ay: 479.72, s: 0.5, frames: 2, fw: 384, fh: 482 },
+  run: { ax: 148, ay: 352, s: 0.68, frames: 24, fw: 270, fh: 354 },
   work: { ax: 83, ay: 493, s: 0.5, frames: 14, fw: 166, fh: 493 },
 };
 for (const name in art) {
@@ -488,12 +488,14 @@ function painted(k, p, t) {
     paint("meal", 320, 316, 1, i < n ? i : 2 * n - 2 - i);
     return true;
   }
-  // Treadmill run: the same belt and frame as the drawn runner, with the two
-  // stride images alternating twice per cycle and a small bounce in flight.
+  // Treadmill run: 24 frames of running in place (two strides) at 24 per
+  // second, on the same belt and frame as the drawn runner. The belt moves as
+  // fast as the planted foot slides back in the frames (about 13.5 px per
+  // frame), so the foot does not skate. The jump between strides is in the
+  // frames themselves.
   if (k === "run" && ready("run")) {
-    const rate = 1.45,
-      phase = (t * rate) % 1,
-      speed = (2 * 37 * rate) / 0.36;
+    const fps = 24,
+      speed = 13.5 * fps;
     rect(140, 313, 360, 17, ink);
     for (let i = 0; i < 9; i++)
       rect(140 + ((i * 40 + 4000 - t * speed) % 360), 317, 13, 3, "#e0ddd0");
@@ -501,8 +503,7 @@ function painted(k, p, t) {
     line([464, 311], [453, 159], 8, ink);
     line([453, 189], [409, 189], 7, ink);
     line([433, 143], [463, 163], 10, ink);
-    const bounce = 3 * Math.abs(Math.sin(2 * Math.PI * phase));
-    paint("run", 325, 312 - bounce, 1, Math.floor(phase * 2));
+    paint("run", 325, 314, 1, Math.floor(t * fps) % art.run.frames);
     return true;
   }
   // Part-time job: a looping walk with a box at 12 frames per second, drifting
