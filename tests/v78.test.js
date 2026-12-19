@@ -1,5 +1,5 @@
 // V7.8 preview under /test/: after evolving, the phoenix in the gym is drawn
-// from ユウキさんの絵 (flexing while idle, the bench press GIF, the squat in two
+// from ユウキさんの絵 (standing while idle, the bench press GIF, the squat in two
 // pictures, a pull-up on a bar for back training, the fire-wrapped run and
 // takeoff). Other poses keep the drawn phoenix, and the pictures load only
 // once the phoenix is on screen.
@@ -11,6 +11,7 @@ const gameSource = fs.readFileSync("test/js/game.js", "utf8");
 const sceneSource = fs.readFileSync("test/js/scene.js", "utf8");
 const saveKey = "human-bird-test";
 const phoenixArt = [
+  "phoenix-stand",
   "phoenix-idle",
   "phoenix-pull",
   "phoenix-squat-1",
@@ -124,7 +125,7 @@ test("the phoenix pictures load only once the phoenix is on screen", () => {
 test("each gym pose of the phoenix uses its picture", () => {
   const run = game();
   run("s.phoenix=true;draw()");
-  assert.match(frame(run, "idle"), /athlete-phoenix-idle/);
+  assert.match(frame(run, "idle"), /athlete-phoenix-stand/);
   // Pull-up: hanging with arms up, then the flexing picture at the top.
   const hang = frame(run, "pull", 0),
     top = frame(run, "pull", 0.5);
@@ -200,7 +201,7 @@ test("a Ver.7.7 save of an evolved phoenix loads and shows the pictures", () => 
   const run = game(save);
   assert.ok(run("s.day===40&&s.phoenix===true&&birdStage()===4"));
   run("draw()");
-  assert.match(frame(run, "idle"), /athlete-phoenix-idle/);
+  assert.match(frame(run, "idle"), /athlete-phoenix-stand/);
 });
 
 test("the dev page says Ver.7.8", () => {
