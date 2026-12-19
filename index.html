@@ -5,9 +5,9 @@
     name="viewport"
     content="width=device-width,initial-scale=1,viewport-fit=cover"
   />
-  <title>人間鳥コンテスト Ver.7.4</title>
+  <title>人間鳥コンテスト Ver.7.6</title>
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="style.css?v=7.4" />
+  <link rel="stylesheet" href="style.css?v=7.6" />
   <link rel="stylesheet" href="title.css?v=1" />
   <main>
     <header>
@@ -15,7 +15,7 @@
         <path fill="#147460" d="M0 4h40L13 31l-4-7 15-13H4zm6 10h11l-8 7z" />
       </svg>
       <h1>人間鳥コンテスト</h1>
-      <small>Ver.7.4</small><strong id="day"></strong>
+      <small>Ver.7.6</small><strong id="day"></strong>
     </header>
     <div class="layout">
       <article>
@@ -37,6 +37,26 @@
       ><button id="reset">データをリセット</button>
     </footer>
   </main>
+  <div
+    id="evolution"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="evolution-title"
+    hidden
+  >
+    <div class="evo-rays" aria-hidden="true"></div>
+    <div class="evo-glow" aria-hidden="true"></div>
+    <figure>
+      <img
+        src="art/phoenix-evolve.webp"
+        width="720"
+        height="1218"
+        alt="フェニックスに進化した選手"
+      />
+      <figcaption id="evolution-title">フェニックスに進化した！</figcaption>
+    </figure>
+    <button id="evolution-close" type="button">続ける</button>
+  </div>
   <section id="title" role="dialog" aria-modal="true" aria-labelledby="title-name">
     <div class="deck" aria-hidden="true"></div>
     <div class="buoys" aria-hidden="true">
@@ -64,7 +84,7 @@
       <button id="title-start" type="button">はじめから</button>
       <button id="title-howto" type="button">遊び方</button>
     </div>
-    <p class="version">Ver.7.4</p>
+    <p class="version">Ver.7.6</p>
     <div id="title-help" class="help" hidden>
       <div class="help-card" role="document">
         <h2 tabindex="-1">遊び方</h2>
@@ -74,6 +94,8 @@
           <li>勤務は1日2回、大会は1日1回です。大会では距離に応じて賞金がもらえます。</li>
           <li>滑空は脚力・持久力と翼、自力離陸は胸筋・背中・翼が大事です。飛行中は長押しかスペースキーで操作します。</li>
           <li>賞金ラインは、滑空が 75・110・150・200m、自力離陸が 2・5・10・20m です。</li>
+          <li>滑空50m以上・自力離陸1m以上で、距離や高さに応じたごほうびのお金がもらえます（1日3回まで）。滑空110m以上・離陸5m以上なら鳥の餌ももらえます。</li>
+          <li>飛行タブの「飛行大会」は1日1回（参加費300円）。滑空か自力羽ばたきで9人のライバルと競い、ランキングが出ます。3位までは賞金と鳥の餌がもらえます。</li>
           <li>生活の「鳥の餌」を5回食べるごとに見た目が鳥に近づきます。鳥の餌15回と全レベル90以上で「フェニックスに進化する」ボタンが出ます。</li>
         </ul>
         <button id="title-help-back" type="button">タイトルに戻る</button>
@@ -81,6 +103,6 @@
     </div>
   </section>
   <script src="js/scene.js?v=7.4"></script>
-  <script src="js/game.js?v=7.4"></script>
+  <script src="js/game.js?v=7.6"></script>
   <script src="js/title.js?v=1"></script>
 </html>

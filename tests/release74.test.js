@@ -1,11 +1,10 @@
-// Ver.7.4 release: the /test/ features in production, on the production save
+// Ver.7.4 release (still checked in Ver.7.6): the Ver.7.4 features in production, on the production save
 // key human-bird-v4, reading saves written by Ver.7.3.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const fs = require("node:fs");
 const prod = fs.readFileSync("js/game.js", "utf8");
-const preview = fs.readFileSync("test/js/game.js", "utf8");
 const saveKey = "human-bird-v4";
 // A save exactly as Ver.7.3 wrote it after a short game (heavy type, one
 // bench press, a shift, a night's sleep and a meal, with flight records).
@@ -70,14 +69,6 @@ test("production keeps its save key and Ver.7.1-readable saves", () => {
   assert.match(prod, /key = "human-bird-v4"/);
   assert.match(prod, /ledger: \[\]/);
   assert.doesNotMatch(prod, /human-bird-test|開発版/);
-});
-
-// /test/ has moved on to the Ver.7.6 preview (flight rewards and the flight
-// cup), so production is no longer compared with it line by line here; the
-// next release PR compares them again. Production must stay Ver.7.4.
-test("production has none of the Ver.7.6 preview features", () => {
-  assert.doesNotMatch(prod, /flightReward|rivalResults|cupFee/);
-  assert.match(preview, /flightReward/);
 });
 
 test("a Ver.7.3 save loads with no bird food, no phoenix and its records", () => {

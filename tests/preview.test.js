@@ -8,14 +8,15 @@ for (const [file, saveKey, expected] of [
   [
     "js/game.js",
     "human-bird-v4",
-    { glidePrizes: 1, glideMoney: 3500, repairMoney: 3000 },
+    { glidePrizes: 1, glideMoney: 3950, repairMoney: 3350 },
   ],
   [
     "ver7/js/game.js",
     "human-bird-ver7-preview",
     { glidePrizes: 2, glideMoney: 4500, repairMoney: 3000 },
   ],
-  // From Ver.7.6 /test/ also pays the flight reward (50円 per 10m of glide).
+  // From Ver.7.6 production and /test/ also pay the flight reward (50円 per
+  // 10m of glide).
   [
     "test/js/game.js",
     "human-bird-test",

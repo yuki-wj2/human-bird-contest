@@ -91,7 +91,9 @@ for (let type of ["skinny", "heavy"])
     );
     console.log(type, run("[s.day,s.lift,s.money]"));
     assert.ok(run("s.lift>1&&s.air>0&&!flight"));
-    run("compete(0);let balance=s.money;compete(0)");
+    // With the Ver.7.6 daily flight rewards used up, a repeated glide pays
+    // nothing more: record prizes are paid only once.
+    run("s.rewards=3;compete(0);let balance=s.money;compete(0)");
     assert.ok(run("s.money===balance&&s.glide>50"));
   });
 test("wing purchase settles at completion and maximum glide prize is reachable", () => {
