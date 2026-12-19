@@ -108,8 +108,7 @@ test("production style and scene carry the Ver.7.4 look", () => {
   const scene = fs.readFileSync("js/scene.js", "utf8");
   assert.match(scene, /function phoenix\(/);
   assert.match(scene, /function tenBanner\(/);
-  assert.equal(
-    scene.replace("test/art/", "art/"),
-    fs.readFileSync("test/js/scene.js", "utf8").replace("test/art/", "art/"),
-  );
+  // /test/ now has the Ver.7.7 contest arena, so the scenes are no longer
+  // compared line by line; tests/release76.test.js covers production.
+  assert.doesNotMatch(scene, /function arena\(/);
 });

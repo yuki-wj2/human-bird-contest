@@ -69,18 +69,15 @@ function game(store) {
   return (code) => vm.runInContext(code, context);
 }
 
-test("production game logic matches /test/ apart from the save handling", () => {
-  const strip = (src) =>
-    src
-      .replace(/key = "[\w-]+"/, "")
-      .replace(/\n  const legacy =\n.*\n/, "\n")
-      .replace(/ \|\| legacy/, "")
-      .replace(/ *\/\/ An empty ledger[^\n]*\n[^\n]*\n/, "")
-      .replace("JSON.stringify({ ...s, ledger: [] })", "JSON.stringify(s)")
-      .replace("開発版・保存済み", "保存済み");
-  assert.equal(strip(prod), strip(preview));
+// /test/ has moved on to the Ver.7.7 preview (contest growth and the
+// contest arena), so production is no longer compared with it line by line
+// here; the next release PR compares them again. Production must stay Ver.7.6.
+test("production has none of the Ver.7.7 preview features", () => {
+  assert.doesNotMatch(prod, /contestGrowth|eventGrowth|cupGrowth/);
   assert.match(prod, /key = "human-bird-v4"/);
   assert.doesNotMatch(prod, /human-bird-test|開発版/);
+  assert.match(preview, /contestGrowth/);
+  assert.doesNotMatch(fs.readFileSync("js/scene.js", "utf8"), /function arena\(/);
 });
 
 test("a Ver.7.4 save loads with no gifted food and no cup", () => {
