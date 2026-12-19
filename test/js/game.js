@@ -275,6 +275,39 @@ const cupFee = 300,
     [300, 0],
   ];
 const cupNames = ["滑空部門", "自力羽ばたき部門"];
+// Contest growth (Ver.7.7): taking part in a contest also trains the body,
+// a little less than a full training set (bench +8, pull-up +7, squat +8,
+// run +7 at 10 reps). It is added to the growth that comes with sleep.
+// HYROX-style contest: back, legs and endurance. Flight cup: the glide
+// division uses legs and endurance, the takeoff division chest and back.
+const eventGrowth = [
+    ["back", 4, 30],
+    ["legs", 5, 40],
+    ["cardio", 5, 45],
+  ],
+  cupGrowth = [
+    [
+      ["legs", 3, 20],
+      ["cardio", 3, 20],
+    ],
+    [
+      ["chest", 3, 20],
+      ["back", 3, 20],
+    ],
+  ];
+// The HYROX-style contest is a 2km race in the arena (scene.js draws it).
+const eventStation = (q) => "ランニング " + (Math.min(1, q) * 2).toFixed(1) + "km";
+// Trains each part and says, for the message, how much it grows after sleep.
+function contestGrowth(list) {
+  const gains = [];
+  for (const [p, n, fatigue] of list) {
+    const before = s.pending[p];
+    train(p, n, fatigue);
+    if (s.pending[p] > before)
+      gains.push(parts[p] + "＋" + (s.pending[p] - before));
+  }
+  return gains.length ? "・成長 " + gains.join(" ") + "（睡眠後）" : "";
+}
 function random(seed) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -617,7 +650,7 @@ function render() {
           (birdStage() < 3
             ? "鳥感アップまであと" + (5 - (s.birdfood % 5)) + "回"
             : s.birdfood + "回食べた"),
-        event: "体力−40・1日1回",
+        event: "体力−40・1日1回・背中/脚力/持久力が育つ",
         upgrade: wingNames[s.wing + 1],
       };
       const action = btn(
@@ -664,7 +697,10 @@ function render() {
         !!cupReason(k),
         yen(cupFee) +
           " ・ " +
-          (cupReason(k) || "1日1回・10人で順位を競う"),
+          (cupReason(k) ||
+            "1日1回・10人で順位を競う・" +
+              (k ? "胸筋/背中" : "脚力/持久力") +
+              "が育つ"),
       ).className = "cup";
     const board = document.createElement("div");
     board.className = "ranking";
@@ -805,10 +841,7 @@ function completeTask() {
     cash(prize);
     s.eventDay = s.day;
     s.hunger = cap(s.hunger - 15);
-    train("back", 4, 30);
-    train("legs", 5, 40);
-    train("cardio", 7, 45);
-    msg = "大会賞金 ＋" + yen(prize);
+    msg = "大会賞金 ＋" + yen(prize) + contestGrowth(eventGrowth);
   }
   task = null;
 }
@@ -884,7 +917,8 @@ function completeFlight() {
       rank +
       "位！" +
       (money ? " 賞金 ＋" + yen(money) : "") +
-      (feed ? "・鳥の餌×" + feed : "");
+      (feed ? "・鳥の餌×" + feed : "") +
+      contestGrowth(cupGrowth[f.k]);
     tab = 3;
     return;
   }
@@ -939,9 +973,7 @@ function tick(now) {
     let q = Math.min(1, task.t / task.a[3]);
     $("message").textContent =
       (task.k === "event"
-        ? q < 0.5
-          ? "そり押し"
-          : "ウェイト運び"
+        ? "大会 " + eventStation(q)
         : task.a[0]) +
       " " +
       (task.a[4]

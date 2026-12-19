@@ -493,6 +493,11 @@ function painted(k, p, t) {
   // fast as the planted foot slides back in the frames (about 13.5 px per
   // frame), so the foot does not skate. The jump between strides is in the
   // frames themselves.
+  if (k === "event" && ready("run")) {
+    ellipse(325, 330, 70, 6, "#0a161e88");
+    paint("run", 325, 330, 1, Math.floor(t * 24) % art.run.frames);
+    return true;
+  }
   if (k === "run" && ready("run")) {
     const fps = 24,
       speed = 13.5 * fps;
@@ -1281,8 +1286,9 @@ function draw() {
   if (flight) return sky(flight);
   if (k === "upgrade" || (!task && tab === 2)) return workshop(t);
   if (!task && tab === 3) return sky({ k: 0, h: 5, z: 0, t, st: 100 });
-  gym(t);
   let q = task ? t / task.a[3] : 0;
+  if (k === "event") arena(t, Math.min(1, q));
+  else gym(t);
   let p = (1 - Math.cos(q * 2 * Math.PI * (task?.a[4] ? task.n : 1))) / 2;
   athlete(k, p, t);
   rect(14, 29, 141, 32, "#153643dd");
@@ -1293,41 +1299,28 @@ function draw() {
 }
 // Foot positions relative to the hip. During stance the foot travels
 // backwards at the speed of the belt. Swing uses a lifted recovery arc.
+// The treadmill run draws its belt and rails; the contest race runs on the
+// arena floor (arena draws it).
 function race(k, t, arm, leg, bulk) {
-  const run = k === "run",
-    push = !run && t < task.a[3] / 2;
-  const rate = run ? 1.45 : push ? 1.08 : 0.92;
-  const phase = (t * rate) % 1,
-    stance = run ? 0.36 : 0.5,
-    reach = run ? 37 : push ? 29 : 27;
-  const x = push ? 251 : 320,
-    y =
-      (push ? 218 : run ? 211 : 206) +
-      Math.cos((phase - stance / 2) * 4 * Math.PI) * (run ? 5 : 2);
-  const shoulder = [x + (push ? 59 : run ? 14 : 5), y - (push ? 48 : 76)];
+  const tread = k === "run",
+    rate = 1.45,
+    phase = (t * rate) % 1,
+    stance = 0.36,
+    reach = 37;
+  const x = 320,
+    y = 211 + Math.cos((phase - stance / 2) * 4 * Math.PI) * 5;
+  const shoulder = [x + 14, y - 76];
   const speed = (2 * reach * rate) / stance;
-  rect(140, 313, 360, 17, run ? ink : "#286959");
-  for (let i = 0; i < 9; i++)
-    rect(140 + ((i * 40 + 4000 - t * speed) % 360), 317, 13, 3, "#e0ddd0");
+  if (tread) {
+    rect(140, 313, 360, 17, ink);
+    for (let i = 0; i < 9; i++)
+      rect(140 + ((i * 40 + 4000 - t * speed) % 360), 317, 13, 3, "#e0ddd0");
+  }
   ellipse(x, 314, 78, 6, "#10273066");
-  if (run) {
+  if (tread) {
     line([464, 311], [453, 159], 8, ink);
     line([453, 189], [409, 189], 7, ink);
     line([433, 143], [463, 163], 10, ink);
-  } else {
-    rect(200, 27, 240, 34, ink);
-    label(
-      push ? "01 / 02     そり押し" : "02 / 02     ウェイト運び",
-      219,
-      50,
-      17,
-    );
-    if (push) {
-      rect(394, 302, 145, 11, ink);
-      for (let i = 0; i < 5; i++)
-        rect(426, 289 - i * 12, 84, 10, i % 2 ? ink : "#dd8042");
-      for (let u of [377, 391]) line([u, 134], [u + 28, 304], 7, ink);
-    }
   }
   function side(far) {
     const u = (phase + (far ? 0.5 : 0)) % 1,
@@ -1339,44 +1332,24 @@ function race(k, t, arm, leg, bulk) {
           (v
             ? -Math.cos(Math.PI * v) - 0.66 * Math.sin(2 * Math.PI * v)
             : 1 - (2 * u) / stance),
-      307 -
-        arc * (run ? 51 : push ? 25 : 16) * (1 + 0.36 * Math.cos(Math.PI * v)),
+      307 - arc * 51 * (1 + 0.36 * Math.cos(Math.PI * v)),
     ];
     let hip = [x, y],
       knee = joint(hip, foot, 54, -1);
     limb(knee, foot, leg * 0.78, 5);
     limb(hip, knee, leg, leg * 0.65);
     limb(hip, [(x + knee[0]) / 2, (y + knee[1]) / 2], leg + 2, leg, ink);
-    local(...foot, () => shoe(0, 0, 1), 1, arc * (run ? 0.72 : 0.26));
+    local(...foot, () => shoe(0, 0, 1), 1, arc * 0.72);
   }
   function arms(far) {
     let a = shoulder,
       angle =
         (far ? 1 : -1) * Math.cos(2 * Math.PI * (phase + 0.06)) * 0.75 - 0.12;
-    let el, b;
-    if (run) {
-      el = [a[0] + 36 * Math.sin(angle), a[1] + 36 * Math.cos(angle)];
+    const el = [a[0] + 36 * Math.sin(angle), a[1] + 36 * Math.cos(angle)],
       b = [
         el[0] + 34 * Math.cos(angle + 0.25),
         el[1] - 34 * Math.sin(angle + 0.25),
       ];
-    } else if (push) {
-      b = [(far ? 377 : 391) + 8, 183];
-      el = joint(a, b, 37, 1);
-    } else {
-      b = [
-        x +
-          (far ? 17 : -12) +
-          Math.sin(t * rate * 2 * Math.PI) * (far ? 4 : -4),
-        a[1] + 71,
-      ];
-      el = joint(a, b, 37, 1);
-      line([b[0] - 12, b[1] + 21], [b[0] - 8, b[1]], 5, ink);
-      line([b[0] + 12, b[1] + 21], [b[0] + 8, b[1]], 5, ink);
-      line([b[0] - 8, b[1]], [b[0] + 8, b[1]], 4, ink);
-      ellipse(b[0], b[1] + 30, 19, 17, ink);
-      ellipse(b[0], b[1] + 28, 12, 10, "#385667");
-    }
     limb(a, el, arm, arm * 0.7);
     limb(el, b, arm * 0.8, 4);
     ellipse(...b, 5, 6, skin);
@@ -1392,4 +1365,178 @@ function race(k, t, arm, leg, bulk) {
   head(shoulder[0] + 9, shoulder[1] - 28, true);
   side(false);
   arms(false);
+}
+
+// HYROX-style contest (Ver.7.7): a 2km race in an indoor arena. The painted
+// runner (the treadmill frames) stays in the middle while the floor moves at
+// the speed the planted foot slides back in the frames (13.5 px a frame at
+// 24 frames a second), and the stands and the stations behind the course move
+// slower, further away. A finish gantry comes in over the last fifth.
+// Boards on the course move with the floor: the race (14 seconds, cfg.event in
+// game.js) covers 2km, so a km is 7 seconds of floor.
+const raceSpeed = 13.5 * 24,
+  perKm = 7 * raceSpeed,
+  crowdColors = ["#26404f", "#30495a", "#1d3442", "#7d4436", "#3d6c5c", "#b38a3a"];
+function centered(str, x, y, size, color) {
+  g.save();
+  g.textAlign = "center";
+  label(str, x, y, size, color);
+  g.restore();
+}
+function station(i, x) {
+  const y = 238;
+  ellipse(x, y + 2, 34, 4, "#08121a88");
+  if (i === 0) {
+    // Sled loaded with plates, poles up.
+    rect(x - 30, y - 10, 60, 8, "#1b2a33");
+    rect(x - 34, y - 3, 70, 4, "#9aa7ab");
+    for (const u of [-14, 6]) {
+      rect(x + u, y - 26, 9, 18, "#121c22");
+      rect(x + u + 2, y - 24, 2, 14, "#ffcb3a");
+    }
+    for (const u of [-26, 24]) line([x + u, y - 8], [x + u + 4, y - 44], 4, "#c9d2d4");
+  } else if (i === 1) {
+    // Sandbags.
+    for (const [u, v] of [[-18, 0], [8, 0], [-5, -12]]) {
+      ellipse(x + u, y - 7 + v, 15, 8, "#3c3f33");
+      rect(x + u - 8, y - 9 + v, 16, 2, "#ffcb3a");
+    }
+  } else if (i === 2) {
+    // Wall-ball target and balls.
+    rect(x - 4, y - 96, 8, 96, "#1b2a33");
+    ellipse(x, y - 86, 13, 13, "#ffcb3a");
+    ellipse(x, y - 86, 8, 8, "#1b2a33");
+    for (const u of [-22, 18]) {
+      ellipse(x + u, y - 9, 10, 10, "#22272b");
+      line([x + u - 8, y - 12], [x + u + 8, y - 6], 2, "#ffcb3a");
+    }
+  } else {
+    // Rowing machine and kettlebells.
+    line([x - 34, y - 4], [x + 26, y - 14], 5, "#1b2a33");
+    ellipse(x + 26, y - 16, 11, 11, "#22323c");
+    ellipse(x + 26, y - 16, 5, 5, "#ffcb3a");
+    rect(x - 22, y - 12, 14, 5, "#3f5560");
+    for (const u of [-46, -36]) {
+      ellipse(x + u, y - 6, 6, 6, "#1a1f23");
+      line([x + u - 4, y - 13], [x + u + 4, y - 13], 2, "#1a1f23");
+    }
+  }
+}
+function arena(t, q) {
+  const move = t * raceSpeed;
+  rect(0, 0, 640, 360, grad(0, 0, 0, 360, "#0a1720", "#16303c"));
+  // Roof truss and lights.
+  rect(0, 0, 640, 16, "#070f15");
+  for (let x = -40; x < 680; x += 40) {
+    line([x, 4], [x + 20, 30], 2, "#21343f");
+    line([x + 40, 4], [x + 20, 30], 2, "#21343f");
+  }
+  rect(0, 29, 640, 3, "#21343f");
+  for (const x of [100, 320, 540]) {
+    poly(
+      [
+        [x - 8, 30],
+        [x + 8, 30],
+        [x + 120, 330],
+        [x - 120, 330],
+      ],
+      grad(0, 30, 0, 330, "#fff0b42e", "#fff0b400"),
+    );
+    ellipse(x, 30, 11, 5, "#fff6d6");
+  }
+  // Big screen with the race name.
+  rect(196, 40, 248, 46, "#0c1f29");
+  rect(196, 40, 248, 3, "#ffcb3a");
+  rect(196, 83, 248, 3, "#ffcb3a");
+  centered("人間鳥フィットネスレース", 320, 62, 17, "#ffe7a0");
+  // Distance and race time (about 4:30 a km).
+  const km = q * 2,
+    sec = Math.round(km * 270);
+  centered(
+    "RUN " +
+      km.toFixed(1) +
+      " / 2.0km   " +
+      Math.floor(sec / 60) +
+      ":" +
+      String(sec % 60).padStart(2, "0"),
+    320,
+    79,
+    11,
+    "#9fc9d6",
+  );
+  // Stands with a cheering crowd.
+  rect(0, 96, 640, 86, "#102330");
+  for (let r = 0; r < 4; r++) {
+    const y = 112 + r * 19,
+      off = (move * 0.12 + r * 23) % 24;
+    rect(0, y + 9, 640, 3, "#0b1a24");
+    for (let i = -1; i < 29; i++) {
+      const x = i * 24 - off + (r % 2) * 12,
+        n = (i + r * 7 + Math.floor((move * 0.12 + r * 23) / 24)) & 255,
+        jump = n % 3 ? 0 : Math.max(0, Math.sin(t * 7 + n)) * 3,
+        color = crowdColors[(n * 5 + r) % crowdColors.length];
+      ellipse(x, y + 4 - jump, 8, 6, color);
+      ellipse(x, y - 6 - jump, 4.5, 5, "#c88a62");
+      if (n % 7 === 0) line([x + 5, y - 2 - jump], [x + 9, y - 14 - jump], 2.5, "#c88a62");
+    }
+  }
+  // Boards along the front of the stands.
+  for (let i = -1; i < 6; i++) {
+    const x = i * 128 - ((move * 0.35) % 128);
+    rect(x, 182, 126, 18, i % 2 ? "#ffcb3a" : "#0f1a20");
+    centered(
+      i % 2 ? "FITNESS RACE" : "人間鳥",
+      x + 63,
+      196,
+      12,
+      i % 2 ? "#0f1a20" : "#ffcb3a",
+    );
+  }
+  // Stations behind the course.
+  rect(0, 200, 640, 46, "#1e333e");
+  for (let i = -1; i < 5; i++) {
+    const shift = move * 0.5,
+      n = i + Math.floor(shift / 170),
+      x = i * 170 - (shift % 170) + 85;
+    station(((n % 4) + 4) % 4, x);
+  }
+  // Course fence.
+  rect(0, 244, 640, 12, "#0f1a20");
+  for (let i = -1; i < 34; i++) {
+    const x = i * 20 - ((move * 0.8) % 20);
+    poly(
+      [
+        [x, 244],
+        [x + 10, 244],
+        [x + 4, 256],
+        [x - 6, 256],
+      ],
+      "#ffcb3a",
+    );
+  }
+  // Running lane.
+  rect(0, 256, 640, 104, grad(0, 256, 0, 360, "#34505c", "#16282f"));
+  rect(0, 262, 640, 2, "#e8e2cc88");
+  rect(0, 352, 640, 2, "#e8e2cc66");
+  for (let i = -1; i < 12; i++) {
+    const x = i * 60 - (move % 60);
+    rect(x, 306, 26, 3, "#e8e2cc55");
+  }
+  // Distance boards every 0.5km pass the runner.
+  const mark = Math.ceil(km * 2 + 1e-9) / 2,
+    mx = 325 + (mark - km) * perKm;
+  if (mark < 2 && mx < 700) {
+    rect(mx - 2, 262, 4, 48, "#c9d2d4");
+    rect(mx - 22, 250, 44, 18, "#0f1a20");
+    centered(mark.toFixed(1) + "km", mx, 263, 11, "#ffcb3a");
+  }
+  // Finish gantry at the 2km line.
+  const gx = 325 + (2 - km) * perKm;
+  if (gx < 720) {
+    const x = gx;
+    rect(x - 6, 120, 12, 190, "#0f1a20");
+    rect(x - 4, 120, 3, 190, "#ffcb3a");
+    rect(x - 40, 112, 80, 22, "#ffcb3a");
+    centered("FINISH", x, 128, 14, "#0f1a20");
+  }
 }
