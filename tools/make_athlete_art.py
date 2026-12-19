@@ -54,6 +54,8 @@ SOURCES = {
     "phoenix-squat-1": "phoenix-squat-up-user.png",  # スクワット・立つ（透明背景）
     "phoenix-squat-2": "phoenix-squat-down-user.png",  # スクワット・しゃがむ（透明背景）
     "phoenix-bench": "phoenix-bench-user.gif",  # ベンチプレス GIF 640x360・30 コマ（最初は黒から白へ明るくなる）
+    "phoenix-jump": "phoenix-fire-jump-user.gif",  # 炎をまとって飛び上がる GIF 360x640・30 コマ（黒背景）
+    "phoenix-run": "phoenix-run-user.gif",  # 走る GIF 360x640・30 コマ（黒背景）
 }
 
 K = 246 / 2114
@@ -348,6 +350,60 @@ def make_phoenix_bench():
     return {"ax": 275 - x0, "ay": 358 - y0, "s": 0.52, "frames": len(frames), "fw": fw, "fh": fh}
 
 
+def fire_cut(rgb, R=31):
+    """黒背景の火の鳥の GIF のコマを RGBA にする（色は透明度で割って戻す）。
+
+    炎や光は黒の上に足された明るさとみなし、明るさから透明度を出して色を
+    戻す（黒い背景は透明、暗い光は半透明になる）。体（赤い肌と青緑の
+    タンクトップを大きく閉じた形）と、タンクトップのすぐ下（黒い短パン）、
+    明るい部分のまわりは、ぼかした「もや」で不透明にする。短パンや靴は
+    背景の暗い光と色が近く、色だけでは分けられないため。
+    """
+    mx = rgb.max(2)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    teal = (g > r + 10) & (b > r + 10) & (mx > 40)
+    body = teal | ((r > 80) & (g < 0.38 * r))
+    bm = Image.fromarray((body * 255).astype(np.uint8))
+    hull = np.asarray(bm.filter(ImageFilter.MaxFilter(R)).filter(ImageFilter.MinFilter(R))) > 0
+    hull = ~flood_background(~hull)
+    tank = keep_big(teal, 0.3) if teal.any() else teal
+    below = np.zeros_like(tank)
+    for d in range(1, 61):
+        below[d:] |= tank[:-d]
+    fig = Image.fromarray((((mx > 60) | hull | (below & (mx >= 3))) * 255).astype(np.uint8))
+    haze = np.asarray(fig.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(5))).astype(float)
+    haze = np.clip(haze * 1.25, 0, 255)
+    # 炎のコマでは背景全体が明るさ 16 ほどの暗い光になるので、20 までは透明
+    glow = np.clip((mx - 20) / 100.0, 0, 1) * 255
+    a = np.maximum(haze, glow)
+    # 絵の端で切れている翼や光は、端の 12 px で薄くして直線の切り口を消す
+    h, w = mx.shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    edge = np.minimum(np.minimum(yy, h - 1 - yy), np.minimum(xx, w - 1 - xx))
+    col = np.clip(rgb.astype(float) * 255 / np.maximum(a, 1)[..., None], 0, 255)
+    a = a * np.clip(edge / 12.0, 0, 1)
+    return Image.fromarray(np.dstack([col, a]).astype(np.uint8), "RGBA")
+
+
+def make_phoenix_gif(name, s, feet):
+    # 30 コマ・毎秒 10 コマで一周する GIF。全コマ共通の枠で切り抜き、s 倍に
+    # 縮めて 1 枚に並べる。30 コマあって重いので、ほかの絵と違い画面と同じ
+    # 細かさで保存する（scene.js では s: 1 で描く）。位置合わせは横が絵の中央（x = 180）、縦が足の
+    # 下（元の絵の y = feet）。
+    g = Image.open(SRC / SOURCES[name])
+    frames = []
+    for i in range(g.n_frames):
+        g.seek(i)
+        frames.append(fire_cut(rgb_of(g)))
+    al = np.array([np.asarray(f.getchannel("A")) for f in frames])
+    ys, xs = np.nonzero(al.max(0) > 8)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    fw, fh = round((x1 - x0) * s), round((y1 - y0) * s)
+    sheet = sheet_of([f.crop((x0, y0, x1, y1)).resize((fw, fh), Image.LANCZOS) for f in frames], fw, fh)
+    sheet.save(OUT / f"athlete-{name}.webp", "WEBP", quality=78, method=6)
+    return {"ax": (180 - x0) * s, "ay": (feet - y0) * s, "s": 1, "frames": len(frames), "fw": fw, "fh": fh}
+
+
 MAKERS = {
     "idle": lambda: make_idle("idle"),
     "idle-muscular": lambda: make_idle("idle-muscular"),
@@ -366,6 +422,9 @@ MAKERS = {
     "phoenix-squat-1": lambda: make_phoenix_stand("phoenix-squat-1"),
     "phoenix-squat-2": lambda: make_phoenix_stand("phoenix-squat-2"),
     "phoenix-bench": make_phoenix_bench,
+    # 画面で高さ約 230 px（離陸）・約 250 px（走る）にする
+    "phoenix-jump": lambda: make_phoenix_gif("phoenix-jump", 0.36, 600),
+    "phoenix-run": lambda: make_phoenix_gif("phoenix-run", 0.4, 610),
 }
 
 if __name__ == "__main__":

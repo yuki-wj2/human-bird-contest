@@ -409,6 +409,8 @@ const art = {
   "phoenix-squat-1": { ax: 192.24, ay: 452.44, s: 0.5 },
   "phoenix-squat-2": { ax: 192.24, ay: 375.17, s: 0.5 },
   "phoenix-bench": { ax: 224, ay: 358, s: 0.52, frames: 10, fw: 551, fh: 360 },
+  "phoenix-jump": { ax: 64.44, ay: 215.64, s: 1, frames: 30, fw: 129, fh: 230 },
+  "phoenix-run": { ax: 71.6, ay: 243.6, s: 1, frames: 30, fw: 143, fh: 255 },
 };
 const load = (name) =>
   (art[name].im.src = "art/athlete-" + name + ".webp?v=" + artVersion);
@@ -688,6 +690,13 @@ function phoenix(t, flap = 0) {
 // bar. Other poses, and poses whose images have not loaded yet,
 // keep the drawn phoenix.
 let phoenixLoading = false;
+// Starts loading the phoenix pictures the first time the phoenix is drawn.
+function phoenixArt() {
+  if (!phoenixLoading) {
+    phoenixLoading = true;
+    for (const name in art) if (name.startsWith("phoenix-")) load(name);
+  }
+}
 // The phoenix's pull-up bar is higher than the athlete's, so that its feet
 // leave the floor. phoenixHang is the drop from the bar to the feet (screen
 // px): the fists grip at source row 95 (arms up) and 455 (flexing), the feet
@@ -699,10 +708,7 @@ const phoenixBarY = 47,
     idle: ((2231 - 455) * 246) / 2114,
   };
 function phoenixPainted(k, p, t) {
-  if (!phoenixLoading) {
-    phoenixLoading = true;
-    for (const name in art) if (name.startsWith("phoenix-")) load(name);
-  }
+  phoenixArt();
   if (k === "idle" && ready("phoenix-idle")) {
     ellipse(320, 316, 62, 8, "#081b2a66");
     const breath = 1 + Math.sin(t * 2) * 0.008;
@@ -729,6 +735,25 @@ function phoenixPainted(k, p, t) {
   if (k === "squat" && ready("phoenix-squat-1", "phoenix-squat-2")) {
     ellipse(320, 316, 78, 8, "#081b2a66");
     mix("phoenix-squat-1", "phoenix-squat-2", p, 320, 316);
+    return true;
+  }
+  // Running: the fire-wrapped run (30 frames at 10 per second) on the
+  // treadmill belt, and on the arena floor in the HYROX-style contest.
+  if ((k === "run" || k === "event") && ready("phoenix-run")) {
+    const i = Math.floor(t * 10) % art["phoenix-run"].frames;
+    if (k === "event") {
+      ellipse(325, 330, 62, 6, "#0a161e88");
+      paint("phoenix-run", 325, 330, 1, i);
+      return true;
+    }
+    rect(140, 313, 360, 17, ink);
+    for (let j = 0; j < 9; j++)
+      rect(140 + ((j * 40 + 4000 - t * 300) % 360), 317, 13, 3, "#e0ddd0");
+    ellipse(325, 314, 62, 6, "#10273066");
+    line([464, 311], [453, 159], 8, ink);
+    line([453, 189], [409, 189], 7, ink);
+    line([433, 143], [463, 163], 10, ink);
+    paint("phoenix-run", 325, 314, 1, i);
     return true;
   }
   if (k === "bench" && ready("phoenix-bench")) {
@@ -1216,9 +1241,19 @@ function pilot(f, air) {
   const flex = -0.045 + (0.045 + 0.115 * Math.sin(phase - 0.9)) * f.stroke;
   const stage = birdStage(),
     colors = featherColors[0];
-  // The phoenix flies on its own wings: no airfoil and no pilot.
+  // The phoenix flies on its own wings: no airfoil and no pilot. In a
+  // takeoff it is the fire-wrapped jump (30 frames at 10 per second), its
+  // feet on the ground shadow before it lifts off.
   if (stage === 4) {
-    local(0, 20, () => phoenix(f.t, 0.1 - angle * 0.8), 0.85);
+    phoenixArt();
+    if (f.k && ready("phoenix-jump"))
+      local(
+        0,
+        95,
+        () => paint("phoenix-jump", 0, 0, 1, Math.floor(f.t * 10) % 30),
+        1.25,
+      );
+    else local(0, 20, () => phoenix(f.t, 0.1 - angle * 0.8), 0.85);
     return;
   }
   if (stage >= 3)
