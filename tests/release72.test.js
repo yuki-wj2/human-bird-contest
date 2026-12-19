@@ -104,7 +104,8 @@ test("prizes already won in Ver.7.1 are kept and not paid twice", () => {
   assert.ok(
     run("s.glide===120&&s.lift===15&&s.prizes[0]===3&&s.prizes[1]===4"),
   );
-  run("fly(0);flight.z=130;end()");
+  // Daily flight rewards (Ver.7.6) used up, so only record prizes count here.
+  run("s.rewards=3;fly(0);flight.z=130;end()");
   assert.ok(run("s.money===9000&&s.prizes[0]===3"));
   run("fly(0);flight.z=210;end()");
   assert.ok(run("s.money===13000&&s.prizes[0]===4&&s.glide===210"));
@@ -136,17 +137,17 @@ test("a Ver.7.1 tab left open can read a Ver.7.2 save", () => {
   assert.equal(game(v72, db)("s.money"), money);
 });
 
-test("production page shows Ver.7.4 and loads the new files", () => {
+test("production page shows Ver.7.6 and loads the new files", () => {
   const html = fs.readFileSync("index.html", "utf8");
-  assert.match(html, /<title>人間鳥コンテスト Ver\.7\.4<\/title>/);
-  assert.match(html, /<small>Ver\.7\.4<\/small>/);
+  assert.match(html, /<title>人間鳥コンテスト Ver\.7\.6<\/title>/);
+  assert.match(html, /<small>Ver\.7\.6<\/small>/);
   assert.doesNotMatch(html, /開発版/);
-  assert.match(html, /js\/game\.js\?v=7\.4"/);
-  assert.match(html, /style\.css\?v=7\.4"/);
+  assert.match(html, /js\/game\.js\?v=7\.6"/);
+  assert.match(html, /style\.css\?v=7\.6"/);
   assert.match(html, /title\.css\?v=\d+"/);
   assert.match(html, /js\/scene\.js\?v=7\.4"/);
   assert.match(html, /js\/title\.js\?v=\d+"/);
-  assert.match(html, /<p class="version">Ver\.7\.4<\/p>/);
+  assert.match(html, /<p class="version">Ver\.7\.6<\/p>/);
 });
 
 test("every athlete image the production scene asks for is in art/", () => {
