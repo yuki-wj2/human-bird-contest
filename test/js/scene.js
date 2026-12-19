@@ -403,10 +403,18 @@ const art = {
   meal: { ax: 85.48, ay: 494.29, s: 0.5, frames: 9, fw: 166, fh: 500 },
   run: { ax: 148, ay: 352, s: 0.68, frames: 24, fw: 270, fh: 354 },
   work: { ax: 83, ay: 493, s: 0.5, frames: 14, fw: 166, fh: 493 },
+  // The evolved phoenix (Ver.7.8), loaded only once it is on screen.
+  "phoenix-idle": { ax: 115.44, ay: 502.24, s: 0.5 },
+  "phoenix-pull": { ax: 115.44, ay: 506.66, s: 0.5 },
+  "phoenix-squat-1": { ax: 192.24, ay: 452.44, s: 0.5 },
+  "phoenix-squat-2": { ax: 192.24, ay: 375.17, s: 0.5 },
+  "phoenix-bench": { ax: 224, ay: 358, s: 0.52, frames: 10, fw: 551, fh: 360 },
 };
+const load = (name) =>
+  (art[name].im.src = "art/athlete-" + name + ".webp?v=" + artVersion);
 for (const name in art) {
   art[name].im = new Image();
-  art[name].im.src = "art/athlete-" + name + ".webp?v=" + artVersion;
+  if (!name.startsWith("phoenix-")) load(name);
 }
 const ready = (...names) =>
   names.every((n) => art[n].im.complete && art[n].im.naturalWidth);
@@ -674,18 +682,56 @@ function phoenix(t, flap = 0) {
     );
   }
 }
+// Painted phoenix in the gym (Ver.7.8): flexing while idle, the bench press
+// frames follow the rep (bar up at p 0, at the chest at p 1), the squat
+// crossfades standing and squatting, and back training raises both arms and
+// swells a little. Other poses, and poses whose images have not loaded yet,
+// keep the drawn phoenix.
+let phoenixLoading = false;
+function phoenixPainted(k, p, t) {
+  if (!phoenixLoading) {
+    phoenixLoading = true;
+    for (const name in art) if (name.startsWith("phoenix-")) load(name);
+  }
+  if (k === "idle" && ready("phoenix-idle")) {
+    ellipse(320, 316, 62, 8, "#081b2a66");
+    const breath = 1 + Math.sin(t * 2) * 0.008;
+    local(320, 316, () => paint("phoenix-idle", 0, 0), breath);
+    return true;
+  }
+  if (k === "pull" && ready("phoenix-pull")) {
+    ellipse(320, 316, 62, 8, "#081b2a66");
+    local(320, 316, () => paint("phoenix-pull", 0, 0), 1 + p * 0.03);
+    return true;
+  }
+  if (k === "squat" && ready("phoenix-squat-1", "phoenix-squat-2")) {
+    ellipse(320, 316, 78, 8, "#081b2a66");
+    mix("phoenix-squat-1", "phoenix-squat-2", p, 320, 316);
+    return true;
+  }
+  if (k === "bench" && ready("phoenix-bench")) {
+    ellipse(320, 318, 150, 9, "#081b2a66");
+    const n = art["phoenix-bench"].frames;
+    paint("phoenix-bench", 320, 316, 1, Math.round(p * (n - 1)));
+    return true;
+  }
+  return false;
+}
 function athlete(k, p, t) {
   const stage = birdStage();
-  // Once evolved, the phoenix takes the athlete's place in every pose and
-  // beats its wings with the movement (gently when idle).
+  // Once evolved, the phoenix takes the athlete's place in every pose: the
+  // painted one where there is a picture, otherwise the drawn one, which beats
+  // its wings with the movement (gently when idle).
   if (stage === 4) {
-    ellipse(320, 318, 90, 9, "#081b2a66");
-    const flap =
-      k === "idle" || k === "sleep"
-        ? (Math.sin(t * 2) + 1) * 0.15
-        : 0.1 + p * 0.4;
-    local(320, 190 - flap * 10, () => phoenix(t, flap), 0.95);
-    if (k === "sleep") label("Z  z  z", 400, 110 + Math.sin(t * 2) * 6, 20);
+    if (!phoenixPainted(k, p, t)) {
+      ellipse(320, 318, 90, 9, "#081b2a66");
+      const flap =
+        k === "idle" || k === "sleep"
+          ? (Math.sin(t * 2) + 1) * 0.15
+          : 0.1 + p * 0.4;
+      local(320, 190 - flap * 10, () => phoenix(t, flap), 0.95);
+      if (k === "sleep") label("Z  z  z", 400, 110 + Math.sin(t * 2) * 6, 20);
+    }
   } else {
     if (k === "idle") birdBack(stage, t);
     figure(k, p, t);
