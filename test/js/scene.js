@@ -517,12 +517,12 @@ function painted(k, p, t) {
   return false;
 }
 // Bird look on the gym screen (birdStage in game.js): 1 crest, 2 feathered
-// wings on the back, 3 tail and beak, 4 phoenix in flame colours. The idle
-// figure (painted or drawn) has its head top near y 73 and shoulders near
-// y 126 at x 320; other poses only get feathers (or embers) in the air.
+// wings on the back, 3 tail and beak. The idle figure (painted or drawn) has
+// its head top near y 73 and shoulders near y 126 at x 320; other poses only
+// get feathers in the air. Stage 4 replaces the athlete with a phoenix.
 const featherColors = [
   ["#f7f1e1", "#b9a581"],
-  ["#ff9b2e", "#e1301c"],
+  ["#ffcf4a", "#e1301c"],
 ];
 function feather(x, y, len, angle, colors, width = 0.28) {
   local(
@@ -542,67 +542,151 @@ function feather(x, y, len, angle, colors, width = 0.28) {
 }
 function birdBack(stage, t) {
   if (stage < 2) return;
-  const fire = stage === 4,
-    colors = featherColors[fire ? 1 : 0],
-    beat = Math.sin(t * (fire ? 5 : 2)) * 0.05;
-  if (fire) {
-    const glow = g.createRadialGradient(320, 170, 10, 320, 170, 170);
-    glow.addColorStop(0, "#ffb34688");
-    glow.addColorStop(1, "#ff450000");
-    ellipse(320, 170, 170, 160, glow);
-  }
-  const span = stage === 2 ? 0.75 : 1;
+  const colors = featherColors[0],
+    beat = Math.sin(t * 2) * 0.05,
+    span = stage === 2 ? 0.75 : 1;
   for (const d of [-1, 1]) {
     for (let i = 0; i < 6; i++) {
       const angle = d * (0.55 + i * 0.26 + beat),
-        len = (78 - i * 6) * span * (fire ? 1.15 : 1);
+        len = (78 - i * 6) * span;
       feather(320 + d * 20, 140 + i * 6, len, angle, colors);
     }
   }
+  // Tail feathers fan out behind the hips, past the legs on both sides.
   if (stage >= 3)
-    for (let i = -2; i <= 2; i++)
-      feather(320, 210, fire ? 120 : 95, Math.PI + i * 0.22, colors, 0.22);
+    for (let i = -3; i <= 3; i++)
+      feather(320, 212, 72 - Math.abs(i) * 4, Math.PI + i * 0.3, colors, 0.22);
 }
 function birdFront(stage, t) {
   if (stage < 1) return;
-  const fire = stage === 4,
-    colors = featherColors[fire ? 1 : 0];
+  const colors = featherColors[0];
   for (let i = -1; i <= 1; i++)
     feather(
       320 + i * 5,
-      78,
-      (fire ? 34 : 26) - Math.abs(i) * 6,
+      82,
+      26 - Math.abs(i) * 6,
       i * 0.35 + Math.sin(t * 3) * 0.05,
       colors,
     );
+  // A small beak over the nose, below the eyes.
   if (stage >= 3)
     poly(
       [
-        [313, 91],
-        [327, 91],
-        [320, 102],
+        [315, 98],
+        [325, 98],
+        [320, 106],
       ],
-      fire ? "#ffd34d" : "#f2b33d",
+      "#f2b33d",
     );
 }
-// Feathers drift down (embers rise for the phoenix) around other poses.
+// Feathers drift down around poses other than idle.
 function birdAir(stage, t) {
   if (stage < 1) return;
-  const fire = stage === 4;
   for (let i = 0; i < stage * 2; i++) {
     const u = (t * 0.12 + i * 0.37) % 1,
       x = 250 + ((i * 53) % 140) + Math.sin(t * 1.3 + i) * 12,
-      y = fire ? 300 - u * 260 : 60 + u * 250;
-    if (fire) ellipse(x, y, 3, 3, i % 2 ? "#ffd34dcc" : "#ff6a1fcc");
-    else feather(x, y, 14, Math.sin(t * 2 + i) * 0.8, featherColors[0]);
+      y = 60 + u * 250;
+    feather(x, y, 14, Math.sin(t * 2 + i) * 0.8, featherColors[0]);
+  }
+}
+// The phoenix itself, seen from the front with its wings spread: body at the
+// origin, head above, flame tail below. flap moves the wings (0 rest, 1 up).
+function phoenix(t, flap = 0) {
+  const fire = featherColors[1],
+    hot = ["#fff3b0", "#ff7a1a"];
+  const glow = g.createRadialGradient(0, -10, 8, 0, -10, 175);
+  glow.addColorStop(0, "#ffb346aa");
+  glow.addColorStop(1, "#ff450000");
+  ellipse(0, -10, 175, 165, glow);
+  // Long tail streamers that sway like flames.
+  for (let i = -3; i <= 3; i++)
+    feather(
+      i * 3,
+      22,
+      (150 - Math.abs(i) * 14) * (1 + Math.sin(t * 6 + i) * 0.04),
+      Math.PI + i * 0.17 + Math.sin(t * 2 + i * 0.7) * 0.04,
+      fire,
+      0.16,
+    );
+  // Wings: primaries on the outside, a shorter golden row over them.
+  for (const d of [-1, 1]) {
+    const lift = flap * 0.35;
+    for (let i = 0; i < 9; i++)
+      feather(
+        d * 14,
+        -14,
+        (150 - i * 9) * (1 + Math.sin(t * 7 + i) * 0.03),
+        d * (0.35 + i * 0.17 - lift),
+        fire,
+        0.2,
+      );
+    for (let i = 0; i < 6; i++)
+      feather(
+        d * 12,
+        -10,
+        78 - i * 6,
+        d * (0.55 + i * 0.2 - lift),
+        hot,
+        0.26,
+      );
+  }
+  // Body and breast.
+  ellipse(0, -4, 22, 34, grad(0, -38, 0, 30, "#ffd34d", "#e2321b"));
+  ellipse(0, -10, 13, 20, grad(0, -30, 0, 10, "#fff3b0", "#ffb03a"));
+  // Legs with small claws under the body.
+  for (const d of [-1, 1]) {
+    line([d * 8, 26], [d * 10, 44], 3, "#7a2a12");
+    for (const c of [-1, 0, 1])
+      line([d * 10, 44], [d * 10 + c * 5, 49], 2, "#7a2a12");
+  }
+  // Head: crest flames, eyes and a hooked beak.
+  for (let i = -2; i <= 2; i++)
+    feather(
+      i * 3,
+      -58,
+      (34 - Math.abs(i) * 6) * (1 + Math.sin(t * 9 + i) * 0.06),
+      i * 0.32,
+      fire,
+      0.24,
+    );
+  ellipse(0, -48, 15, 15, grad(0, -62, 0, -34, "#ffe17a", "#ff8a1f"));
+  for (const d of [-1, 1]) {
+    ellipse(d * 6, -51, 3.4, 3, "#2a0d05");
+    ellipse(d * 6 + 1, -52, 1, 1, "#fff");
+    line([d * 3, -56], [d * 10, -58], 2, "#a3260e");
+  }
+  shape("M-5 -46 L5 -46 Q3 -37 0 -33 Q-3 -37 -5 -46Z", "#ffe9a0");
+  line([-4, -45], [4, -45], 1.5, "#b8651c");
+  // Embers rising around it.
+  for (let i = 0; i < 10; i++) {
+    const u = (t * 0.25 + i * 0.173) % 1;
+    ellipse(
+      Math.sin(i * 2.3 + t) * 120,
+      90 - u * 230,
+      2.6 * (1 - u) + 0.6,
+      2.6 * (1 - u) + 0.6,
+      i % 2 ? "#ffd34dcc" : "#ff6a1fcc",
+    );
   }
 }
 function athlete(k, p, t) {
   const stage = birdStage();
-  if (k === "idle") birdBack(stage, t);
-  figure(k, p, t);
-  if (k === "idle") birdFront(stage, t);
-  else birdAir(stage, t);
+  // Once evolved, the phoenix takes the athlete's place in every pose and
+  // beats its wings with the movement (gently when idle).
+  if (stage === 4) {
+    ellipse(320, 318, 90, 9, "#081b2a66");
+    const flap =
+      k === "idle" || k === "sleep"
+        ? (Math.sin(t * 2) + 1) * 0.15
+        : 0.1 + p * 0.4;
+    local(320, 190 - flap * 10, () => phoenix(t, flap), 0.95);
+    if (k === "sleep") label("Z  z  z", 400, 110 + Math.sin(t * 2) * 6, 20);
+  } else {
+    if (k === "idle") birdBack(stage, t);
+    figure(k, p, t);
+    if (k === "idle") birdFront(stage, t);
+    else birdAir(stage, t);
+  }
   if (k === "birdfood")
     for (let i = 0; i < 6; i++)
       ellipse(
@@ -1058,22 +1142,13 @@ function pilot(f, air) {
   const angle = rest + (swing - rest) * f.stroke;
   const flex = -0.045 + (0.045 + 0.115 * Math.sin(phase - 0.9)) * f.stroke;
   const stage = birdStage(),
-    colors = featherColors[stage === 4 ? 1 : 0];
+    colors = featherColors[0];
+  // The phoenix flies on its own wings: no airfoil and no pilot.
   if (stage === 4) {
-    const glow = g.createRadialGradient(0, 10, 5, 0, 10, 120);
-    glow.addColorStop(0, "#ffb346aa");
-    glow.addColorStop(1, "#ff450000");
-    ellipse(0, 10, 120, 110, glow);
-    for (let i = -2; i <= 2; i++)
-      feather(
-        0,
-        40,
-        70 + Math.sin(f.t * 9 + i) * 10,
-        Math.PI + i * 0.2,
-        colors,
-        0.24,
-      );
-  } else if (stage >= 3)
+    local(0, 20, () => phoenix(f.t, 0.1 - angle * 0.8), 0.85);
+    return;
+  }
+  if (stage >= 3)
     for (let i = -1; i <= 1; i++)
       feather(0, 40, 40, Math.PI + i * 0.25, colors, 0.24);
   for (let d of [-1, 1]) {
@@ -1127,7 +1202,7 @@ function pilot(f, air) {
       feather(
         i * 4,
         -28,
-        (stage === 4 ? 26 : 18) - Math.abs(i) * 5,
+        18 - Math.abs(i) * 5,
         i * 0.4,
         colors,
       );
@@ -1138,7 +1213,7 @@ function pilot(f, air) {
         [5, -9],
         [0, -1],
       ],
-      stage === 4 ? "#ffd34d" : "#f2b33d",
+      "#f2b33d",
     );
 }
 // Shown from the moment a takeoff first reaches 10m until it lands.

@@ -147,6 +147,11 @@ button:disabled {
 #actions button:only-child {
   grid-column: 1/-1;
 }
+#actions button.evolve {
+  grid-column: 1/-1;
+  background: linear-gradient(90deg, #e2321b, #ff9b2e, #ffd34d);
+  color: #3a0d00;
+}
 aside {
   padding: 20px;
 }
