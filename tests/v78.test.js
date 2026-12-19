@@ -1,6 +1,6 @@
 // V7.8 preview under /test/: after evolving, the phoenix in the gym is drawn
 // from ユウキさんの絵 (flexing while idle, the bench press GIF, the squat in two
-// pictures, both arms raised for back training). Other poses keep the drawn
+// pictures, a pull-up on a bar for back training). Other poses keep the drawn
 // phoenix, and the pictures load only once the phoenix is on screen.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -122,7 +122,13 @@ test("each gym pose of the phoenix uses its picture", () => {
   const run = game();
   run("s.phoenix=true;draw()");
   assert.match(frame(run, "idle"), /athlete-phoenix-idle/);
-  assert.match(frame(run, "pull", 0.25), /athlete-phoenix-pull/);
+  // Pull-up: hanging with arms up, then the flexing picture at the top.
+  const hang = frame(run, "pull", 0),
+    top = frame(run, "pull", 0.5);
+  assert.match(hang, /athlete-phoenix-pull/);
+  assert.doesNotMatch(hang, /phoenix-idle/);
+  assert.match(top, /athlete-phoenix-idle/);
+  assert.doesNotMatch(top, /phoenix-pull/);
   const up = frame(run, "squat", 0),
     down = frame(run, "squat", 0.5);
   assert.match(up, /athlete-phoenix-squat-1/);

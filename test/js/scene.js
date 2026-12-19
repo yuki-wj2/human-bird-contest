@@ -684,10 +684,20 @@ function phoenix(t, flap = 0) {
 }
 // Painted phoenix in the gym (Ver.7.8): flexing while idle, the bench press
 // frames follow the rep (bar up at p 0, at the chest at p 1), the squat
-// crossfades standing and squatting, and back training raises both arms and
-// swells a little. Other poses, and poses whose images have not loaded yet,
+// crossfades standing and squatting, and back training is a pull-up on a
+// bar. Other poses, and poses whose images have not loaded yet,
 // keep the drawn phoenix.
 let phoenixLoading = false;
+// The phoenix's pull-up bar is higher than the athlete's, so that its feet
+// leave the floor. phoenixHang is the drop from the bar to the feet (screen
+// px): the fists grip at source row 95 (arms up) and 455 (flexing), the feet
+// are at row 2231, and the pictures are drawn at 246 / 2114 screen px per
+// source px.
+const phoenixBarY = 47,
+  phoenixHang = {
+    pull: ((2231 - 95) * 246) / 2114,
+    idle: ((2231 - 455) * 246) / 2114,
+  };
 function phoenixPainted(k, p, t) {
   if (!phoenixLoading) {
     phoenixLoading = true;
@@ -699,9 +709,21 @@ function phoenixPainted(k, p, t) {
     local(320, 316, () => paint("phoenix-idle", 0, 0), breath);
     return true;
   }
-  if (k === "pull" && ready("phoenix-pull")) {
-    ellipse(320, 316, 62, 8, "#081b2a66");
-    local(320, 316, () => paint("phoenix-pull", 0, 0), 1 + p * 0.03);
+  // Pull-up: the phoenix hangs from a higher bar with both arms raised, and
+  // at the top of the rep the flexing picture takes over with its fists on
+  // the bar and its head above it (the body rises about 40 px). Each picture
+  // is placed by the row where its fists grip the bar.
+  if (k === "pull" && ready("phoenix-pull", "phoenix-idle")) {
+    const bar = phoenixBarY,
+      u = Math.min(1, Math.max(0, (p - 0.44) / 0.12));
+    for (let x of [216, 424]) rect(x, bar - 5, 8, 315 - (bar - 5), ink);
+    ellipse(320, 318, 44, 6, "#081b2a44");
+    const hang = Math.min(1, 2 - 2 * u),
+      top = Math.min(1, 2 * u);
+    if (u < 1) paint("phoenix-pull", 320, bar + phoenixHang.pull, hang);
+    if (u > 0) paint("phoenix-idle", 320, bar + phoenixHang.idle, top);
+    line([204, bar], [436, bar], 7, ink);
+    line([204, bar - 2], [436, bar - 2], 1, "#91abb7");
     return true;
   }
   if (k === "squat" && ready("phoenix-squat-1", "phoenix-squat-2")) {
