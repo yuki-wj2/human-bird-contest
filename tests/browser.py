@@ -11,15 +11,26 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={'width':375,'height':812},is_mobile=True,has_touch=True)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
+    def enter():
+        # The title screen covers the game on every load. With a save it offers
+        # つづきから; without one, はじめから opens the game with no reset.
+        page.wait_for_timeout(300)
+        assert page.locator('#title').is_visible()
+        resume = page.locator('#title-resume')
+        (resume if resume.is_visible() else page.locator('#title-start')).click()
+        assert not page.locator('#title').is_visible()
     page.goto(f'http://127.0.0.1:{server.server_port}/')
     page.wait_for_timeout(300)
     assert not errors, errors
+    assert not page.locator('#title-resume').is_visible()
+    enter()
     assert page.locator('.ability').count()==4
     page.evaluate("s.pending.chest=4; s.fatigue.chest=68; render()")
     chest=page.locator('.ability').first.inner_text()
     assert 'Lv.5 / 100' in chest and '睡眠後 Lv.9' in chest and '疲労 68%' in chest
     page.screenshot(path='/tmp/mobile.png',full_page=True)
     page.reload()
+    enter()
     for width in [320,390,1024]:
         page.set_viewport_size({'width':width,'height':850})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -36,6 +47,9 @@ with sync_playwright() as pw:
     page.wait_for_function('flight===null',timeout=20000)
     assert page.evaluate('s.glide>45')
     page.reload()
+    page.wait_for_timeout(300)
+    assert page.locator('#title-resume').is_visible()
+    enter()
     assert page.evaluate('s.glide>45')
     assert not errors, errors
     page.evaluate("""() => {
