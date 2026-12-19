@@ -1,7 +1,8 @@
 // V7.8 preview under /test/: after evolving, the phoenix in the gym is drawn
 // from ユウキさんの絵 (flexing while idle, the bench press GIF, the squat in two
-// pictures, a pull-up on a bar for back training). Other poses keep the drawn
-// phoenix, and the pictures load only once the phoenix is on screen.
+// pictures, a pull-up on a bar for back training, the fire-wrapped run and
+// takeoff). Other poses keep the drawn phoenix, and the pictures load only
+// once the phoenix is on screen.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
@@ -15,6 +16,8 @@ const phoenixArt = [
   "phoenix-squat-1",
   "phoenix-squat-2",
   "phoenix-bench",
+  "phoenix-jump",
+  "phoenix-run",
 ];
 // A 2D context that accepts every call and records which images it draws.
 function canvasContext(drawn) {
@@ -146,11 +149,28 @@ test("each gym pose of the phoenix uses its picture", () => {
 test("other poses, and pictures still loading, keep the drawn phoenix", () => {
   const run = game();
   run("s.phoenix=true;draw()");
-  for (const k of ["sleep", "protein", "run"])
+  for (const k of ["sleep", "protein", "meal"])
     assert.doesNotMatch(frame(run, k, 0.3), /phoenix-/, k);
   const slow = game(null, false);
   slow("s.phoenix=true;draw()");
   assert.equal(frame(slow, "bench", 0.3), "[]");
+});
+
+test("the phoenix runs and takes off in the fire pictures", () => {
+  const run = game();
+  run("s.phoenix=true;draw()");
+  assert.match(frame(run, "run", 0.3), /athlete-phoenix-run/);
+  assert.match(frame(run, "event", 0.3), /athlete-phoenix-run/);
+  // Takeoff uses the fire-wrapped jump; a glide keeps the drawn phoenix.
+  const flying = (k) => {
+    run("drawn.length=0;task=null;flight=null;" + ready + "fly(" + k + ")");
+    run("flight.h=3;flight.t=1.2;draw()");
+    const out = run("JSON.stringify(drawn)");
+    run("flight=null");
+    return out;
+  };
+  assert.match(flying(1), /athlete-phoenix-jump/);
+  assert.doesNotMatch(flying(0), /phoenix-jump/);
 });
 
 test("the human athlete still uses the athlete pictures", () => {
