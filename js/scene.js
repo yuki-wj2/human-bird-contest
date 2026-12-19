@@ -489,7 +489,8 @@ function painted(k, p, t) {
     return true;
   }
   // Treadmill run: the same belt and frame as the drawn runner, with the two
-  // stride images alternating twice per cycle and a small bounce in flight.
+  // stride images alternating twice per cycle. Each image already has a foot
+  // on the ground, so the figure stays on the belt (a bounce made it float).
   if (k === "run" && ready("run")) {
     const rate = 1.45,
       phase = (t * rate) % 1,
@@ -501,8 +502,7 @@ function painted(k, p, t) {
     line([464, 311], [453, 159], 8, ink);
     line([453, 189], [409, 189], 7, ink);
     line([433, 143], [463, 163], 10, ink);
-    const bounce = 3 * Math.abs(Math.sin(2 * Math.PI * phase));
-    paint("run", 325, 312 - bounce, 1, Math.floor(phase * 2));
+    paint("run", 325, 314, 1, Math.floor(phase * 2));
     return true;
   }
   // Part-time job: a looping walk with a box at 12 frames per second, drifting

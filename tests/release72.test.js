@@ -145,7 +145,7 @@ test("production page shows Ver.7.3 and loads the new files", () => {
   assert.match(html, /js\/game\.js\?v=7\.2"/);
   assert.match(html, /style\.css\?v=7\.2"/);
   assert.match(html, /title\.css\?v=\d+"/);
-  assert.match(html, /js\/scene\.js\?v=7\.16"/);
+  assert.match(html, /js\/scene\.js\?v=7\.17"/);
   assert.match(html, /js\/title\.js\?v=\d+"/);
   assert.match(html, /<p class="version">Ver\.7\.3<\/p>/);
 });
