@@ -48,6 +48,12 @@ SOURCES = {
     "meal": "e08d7101-image.gif",  # 食事 GIF（白背景）
     "run": "0a85748d-image.gif",  # ランニング GIF（薄いベージュの背景・30 コマ）
     "work": "982d12b1-authenticated_video_3ed2b3a00cb22c6cc1cfb0909e382859b3679666216c0bc4bf0b19562e909dfe.mp4",  # アルバイト動画 1280x720 24fps
+    # 進化後の火の鳥（Ver.7.8 開発版から）
+    "phoenix-idle": "phoenix-flex-user.png",  # 待機・力こぶ（透明背景 1728x2304）
+    "phoenix-pull": "phoenix-arms-up-user.png",  # 背中・腕を上げる（透明背景）
+    "phoenix-squat-1": "phoenix-squat-up-user.png",  # スクワット・立つ（透明背景）
+    "phoenix-squat-2": "phoenix-squat-down-user.png",  # スクワット・しゃがむ（透明背景）
+    "phoenix-bench": "phoenix-bench-user.gif",  # ベンチプレス GIF 640x360・30 コマ（最初は黒から白へ明るくなる）
 }
 
 K = 246 / 2114
@@ -303,6 +309,45 @@ def make_work():
     return {"ax": fw / 2, "ay": fh, "s": 0.5, "frames": len(cuts), "fw": fw, "fh": fh}
 
 
+def make_phoenix_stand(name):
+    # 火の鳥の立ち姿の絵は、待機の選手と同じ 1728x2304 で、タンクトップの幅も
+    # 4 枚でそろっている（約 350 px）。同じ K で縮め、足の裏（各絵の不透明な
+    # いちばん下の行）と、横は絵の中央（864）で位置を合わせる。
+    im = Image.open(SRC / SOURCES[name]).convert("RGBA")
+    x0, y0, x1, y1 = bbox(im.getchannel("A"), 8)
+    feet = bbox(im.getchannel("A"))[3] - 1
+    s = 2 * K
+    save(resized(im.crop((x0, y0, x1, y1)), s), f"athlete-{name}.webp")
+    return {"ax": (864 - x0) * s, "ay": (feet - y0) * s, "s": 0.5}
+
+
+def make_phoenix_bench():
+    # 30 コマの GIF。0〜5 コマ目は黒から明るくなるので使わない。6 コマ目で
+    # バーがいちばん上、15 コマ目で胸まで下りる。この 10 コマを使い、ゲーム側で
+    # 上げる動きは逆再生する。背景は明るい灰色で、床の影は少し暗い灰色。腕の
+    # 間などに囲まれた明るいすき間も背景として抜く。
+    g = Image.open(SRC / SOURCES["phoenix-bench"])
+    frames = []
+    for i in range(6, 16):
+        g.seek(i)
+        rgb = rgb_of(g)
+        bg = flood_background((rgb.min(2) >= 160) & (rgb.max(2) - rgb.min(2) <= 12))
+        gap = keep_regions((rgb.min(2) >= 200) & (rgb.max(2) - rgb.min(2) <= 14) & ~bg, 20)
+        fg = keep_big(~(bg | gap), 0.02)
+        a = Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))
+        im = Image.fromarray(rgb.astype(np.uint8)).convert("RGBA")
+        im.putalpha(a)
+        frames.append(im)
+    al = np.array([np.asarray(f.getchannel("A")) for f in frames])
+    ys, xs = np.nonzero(al.max(0) > 20)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    fw, fh = x1 - x0, y1 - y0
+    save(sheet_of([f.crop((x0, y0, x1, y1)) for f in frames], fw, fh), "athlete-phoenix-bench.webp")
+    # 元の大きさのまま保存し、s で縮める。位置合わせはベンチの真ん中（x = 275）
+    # とベンチの脚の下（y = 358）。
+    return {"ax": 275 - x0, "ay": 358 - y0, "s": 0.52, "frames": len(frames), "fw": fw, "fh": fh}
+
+
 MAKERS = {
     "idle": lambda: make_idle("idle"),
     "idle-muscular": lambda: make_idle("idle-muscular"),
@@ -316,6 +361,11 @@ MAKERS = {
     "meal": make_meal,
     "run": make_run,
     "work": make_work,
+    "phoenix-idle": lambda: make_phoenix_stand("phoenix-idle"),
+    "phoenix-pull": lambda: make_phoenix_stand("phoenix-pull"),
+    "phoenix-squat-1": lambda: make_phoenix_stand("phoenix-squat-1"),
+    "phoenix-squat-2": lambda: make_phoenix_stand("phoenix-squat-2"),
+    "phoenix-bench": make_phoenix_bench,
 }
 
 if __name__ == "__main__":

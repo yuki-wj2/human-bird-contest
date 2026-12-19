@@ -1,0 +1,184 @@
+// V7.8 preview under /test/: after evolving, the phoenix in the gym is drawn
+// from ユウキさんの絵 (flexing while idle, the bench press GIF, the squat in two
+// pictures, both arms raised for back training). Other poses keep the drawn
+// phoenix, and the pictures load only once the phoenix is on screen.
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const gameSource = fs.readFileSync("test/js/game.js", "utf8");
+const sceneSource = fs.readFileSync("test/js/scene.js", "utf8");
+const saveKey = "human-bird-test";
+const phoenixArt = [
+  "phoenix-idle",
+  "phoenix-pull",
+  "phoenix-squat-1",
+  "phoenix-squat-2",
+  "phoenix-bench",
+];
+// A 2D context that accepts every call and records which images it draws.
+function canvasContext(drawn) {
+  const gradient = { addColorStop() {} };
+  return new Proxy(
+    {},
+    {
+      get(target, name) {
+        if (name in target) return target[name];
+        if (name === "drawImage") return (im, ...a) => drawn.push([im.src, a]);
+        if (/^create\w*Gradient$/.test(name)) return () => gradient;
+        return () => {};
+      },
+      set(target, name, value) {
+        target[name] = value;
+        return true;
+      },
+    },
+  );
+}
+// loaded: whether images finish loading as soon as they get a source.
+function game(data, loaded = true) {
+  const store = new Map();
+  if (data) store.set(saveKey, JSON.stringify(data));
+  const drawn = [],
+    requested = [];
+  const ctx = canvasContext(drawn);
+  const element = () => ({
+    append() {},
+    replaceChildren() {},
+    setAttribute() {},
+    getContext: () => ctx,
+  });
+  const context = vm.createContext({
+    document: { getElementById: element, createElement: element },
+    window: { addEventListener() {} },
+    performance: { now: () => 0 },
+    requestAnimationFrame() {},
+    drawn,
+    requested,
+    Path2D: class {},
+    Image: class {
+      complete = false;
+      naturalWidth = 0;
+      set src(v) {
+        this._src = v;
+        requested.push(v);
+        if (loaded) {
+          this.complete = true;
+          this.naturalWidth = 100;
+        }
+      }
+      get src() {
+        return this._src;
+      }
+    },
+    localStorage: {
+      getItem: (k) => store.get(k) ?? null,
+      setItem(k, v) {
+        store.set(k, v);
+      },
+      removeItem(k) {
+        store.delete(k);
+      },
+    },
+  });
+  vm.runInContext(sceneSource, context);
+  vm.runInContext(gameSource, context);
+  return (code) => vm.runInContext(code, context);
+}
+const ready = "s.energy=100;s.hunger=80;s.money=10000;";
+// The painted images drawn by one frame of a pose (task k at progress q).
+function frame(run, k, q) {
+  run("drawn.length=0");
+  if (k === "idle") run("task=null;draw()");
+  else
+    run(
+      ready +
+        "task=null;start('" + k + "');task.n=1;task.t=task.a[3]*" + q +
+        ";draw()",
+    );
+  return run("JSON.stringify(drawn)");
+}
+
+test("the phoenix pictures are in the repo and in the art table", () => {
+  for (const name of phoenixArt) {
+    const file = "test/art/athlete-" + name + ".webp";
+    assert.ok(fs.existsSync(file), file);
+    assert.ok(fs.statSync(file).size < 500000, file + " is small enough");
+    assert.ok(sceneSource.includes('"' + name + '": {'), name);
+  }
+});
+
+test("the phoenix pictures load only once the phoenix is on screen", () => {
+  const run = game();
+  run("task=null;draw()");
+  const before = run("JSON.stringify(requested)");
+  assert.doesNotMatch(before, /phoenix-(idle|pull|squat|bench)/);
+  run("s.phoenix=true;draw()");
+  const after = run("JSON.stringify(requested)");
+  for (const name of phoenixArt) assert.match(after, new RegExp(name));
+});
+
+test("each gym pose of the phoenix uses its picture", () => {
+  const run = game();
+  run("s.phoenix=true;draw()");
+  assert.match(frame(run, "idle"), /athlete-phoenix-idle/);
+  assert.match(frame(run, "pull", 0.25), /athlete-phoenix-pull/);
+  const up = frame(run, "squat", 0),
+    down = frame(run, "squat", 0.5);
+  assert.match(up, /athlete-phoenix-squat-1/);
+  assert.doesNotMatch(up, /squat-2/);
+  assert.match(down, /athlete-phoenix-squat-2/);
+  assert.doesNotMatch(down, /squat-1/);
+  // The bench sheet: bar up (first frame) at the start of a rep, at the
+  // chest (last frame) in the middle.
+  const sx = (json) =>
+    JSON.parse(json).find(([src]) => /phoenix-bench/.test(src))[1][0];
+  assert.equal(sx(frame(run, "bench", 0)), 0);
+  assert.equal(sx(frame(run, "bench", 0.5)), 9 * 551);
+});
+
+test("other poses, and pictures still loading, keep the drawn phoenix", () => {
+  const run = game();
+  run("s.phoenix=true;draw()");
+  for (const k of ["sleep", "protein", "run"])
+    assert.doesNotMatch(frame(run, k, 0.3), /phoenix-/, k);
+  const slow = game(null, false);
+  slow("s.phoenix=true;draw()");
+  assert.equal(frame(slow, "bench", 0.3), "[]");
+});
+
+test("the human athlete still uses the athlete pictures", () => {
+  const run = game();
+  run("s.phoenix=false;s.birdfood=0;draw()");
+  const bench = frame(run, "bench", 0.1);
+  assert.match(bench, /athlete-bench-1/);
+  assert.doesNotMatch(bench, /phoenix-/);
+});
+
+test("a Ver.7.7 save of an evolved phoenix loads and shows the pictures", () => {
+  const save = {
+    type: "skinny",
+    fatigue: { chest: 0, back: 0, legs: 0, cardio: 0 },
+    pending: { chest: 0, back: 0, legs: 0, cardio: 0 },
+    day: 40,
+    money: 9000,
+    chest: 95,
+    back: 95,
+    legs: 95,
+    cardio: 95,
+    energy: 100,
+    hunger: 80,
+    birdfood: 16,
+    phoenix: true,
+  };
+  const run = game(save);
+  assert.ok(run("s.day===40&&s.phoenix===true&&birdStage()===4"));
+  run("draw()");
+  assert.match(frame(run, "idle"), /athlete-phoenix-idle/);
+});
+
+test("the dev page says Ver.7.8", () => {
+  const html = fs.readFileSync("test/index.html", "utf8");
+  assert.match(html, /Ver\.7\.8 開発版/);
+  assert.match(html, /js\/scene\.js\?v=7\.8"/);
+});
