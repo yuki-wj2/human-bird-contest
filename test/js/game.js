@@ -481,6 +481,10 @@ function thought() {
       ? "食費が心配だ。バイトに行こう。"
       : "今日は寝て、明日働こう。";
   if (s.hunger < 40) return "成長には満腹度40以上。食事にしよう。";
+  // Ver.7.10: the advice also points to bird food, the flight cup and the
+  // daily flight rewards, so following it leads to the phoenix.
+  if (s.feed > 0 && can("birdfood"))
+    return "もらった鳥の餌を食べよう（残り" + s.feed + "個）。";
   if (total() >= 10 || s.energy < 25 || s.fatigue.chest >= 60)
     return "眠って筋肉を育てよう。";
   // Suggest takeoff when today's power should clearly beat the height record.
@@ -488,6 +492,23 @@ function thought() {
     return "今なら飛べそうだ。自力離陸に挑戦！";
   if (can("upgrade") && s.money >= cost("upgrade") + 800)
     return "食費も残せるし、翼を改良しよう。";
+  const cup = cupAdvice();
+  if (cup) return cup;
+  if (s.rewards < rewardLimit) {
+    if (s.lift >= 1 && s.energy >= 15)
+      return "自力羽ばたきでごほうびを稼ごう（本日あと" + (rewardLimit - s.rewards) + "回）。";
+    if (s.glide >= 50 && s.energy >= 10)
+      return "滑空でごほうびを稼ごう（本日あと" + (rewardLimit - s.rewards) + "回）。";
+  }
+  if (
+    !s.phoenix &&
+    s.birdfood < phoenixFood &&
+    can("birdfood") &&
+    s.money >= cost("birdfood") + 800
+  )
+    return (
+      "鳥の餌でフェニックスに近づこう（あと" + (phoenixFood - s.birdfood) + "回）。"
+    );
   if (!s.protein && s.money >= 650 && can("bench"))
     return "プロテインを飲んでから胸を鍛えよう。";
   let next = groups[0].filter(can).sort((a, b) => {
@@ -501,9 +522,26 @@ function thought() {
     return "次は" + cfg[next][0] + "で" + parts[cfg[next][4]] + "を鍛えよう。";
   return total()
     ? "そろそろ寝て、筋肉を育てよう。"
-    : can("work")
-      ? "バイトで改良費を貯めよう。"
+    : can("work") && s.money < 3000
+      ? s.wing < 4
+        ? "バイトで改良費を貯めよう。"
+        : "バイトで食費を稼ごう。"
       : "今日はもう寝よう。";
+}
+// Suggests the flight cup when today's field leaves the player's record in
+// the top 3 of a division (the prize places with bird food).
+function cupAdvice() {
+  let best = null;
+  for (const k of [0, 1]) {
+    if (cupReason(k)) continue;
+    const record = k ? s.lift : s.glide;
+    if (!record) continue;
+    const rank = standings({ day: s.day, k, v: record }).findIndex((e) => e.me) + 1;
+    if (rank <= 3 && (!best || rank < best[1])) best = [k, rank];
+  }
+  return best
+    ? "飛行大会の" + cupNames[best[0]] + "で上位を狙おう（自己記録なら" + best[1] + "位）。"
+    : "";
 }
 function btn(label, fn, disabled = false, detail = "") {
   let b = document.createElement("button");

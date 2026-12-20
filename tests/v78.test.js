@@ -153,11 +153,9 @@ test("each gym pose of the phoenix uses its picture", () => {
   assert.equal(sx(frame(run, "bench", 0.5)), 9 * 551);
 });
 
-test("other poses, and pictures still loading, keep the drawn phoenix", () => {
-  const run = game();
-  run("s.phoenix=true;draw()");
-  for (const k of ["sleep", "protein", "meal"])
-    assert.doesNotMatch(frame(run, k, 0.3), /phoenix-/, k);
+// Since Ver.7.10 the everyday poses use the pictures too (tests/v710.test.js);
+// pictures still loading keep the drawn phoenix.
+test("pictures still loading keep the drawn phoenix", () => {
   const slow = game(null, false);
   slow("s.phoenix=true;draw()");
   assert.equal(frame(slow, "bench", 0.3), "[]");
@@ -168,8 +166,8 @@ test("the phoenix runs and takes off in the fire pictures", () => {
   run("s.phoenix=true;draw()");
   assert.match(frame(run, "run", 0.3), /athlete-phoenix-run/);
   assert.match(frame(run, "event", 0.3), /athlete-phoenix-run/);
-  // Takeoff uses the wings-spread picture (Ver.7.9); a glide keeps the drawn
-  // phoenix.
+  // Takeoff uses the wings-spread picture (Ver.7.9), and so does a glide
+  // since Ver.7.10.
   const flying = (k) => {
     run("drawn.length=0;task=null;flight=null;" + ready + "fly(" + k + ")");
     run("flight.h=3;flight.t=1.2;draw()");
@@ -178,7 +176,7 @@ test("the phoenix runs and takes off in the fire pictures", () => {
     return out;
   };
   assert.match(flying(1), /athlete-phoenix-fly/);
-  assert.doesNotMatch(flying(0), /phoenix-fly/);
+  assert.match(flying(0), /athlete-phoenix-fly/);
 });
 
 test("the human athlete still uses the athlete pictures", () => {
@@ -211,10 +209,10 @@ test("a Ver.7.7 save of an evolved phoenix loads and shows the pictures", () => 
   assert.match(frame(run, "idle"), /athlete-phoenix-stand/);
 });
 
-test("the dev page says Ver.7.9", () => {
+test("the dev page says Ver.7.10", () => {
   const html = fs.readFileSync("test/index.html", "utf8");
-  assert.match(html, /Ver\.7\.9 開発版/);
-  assert.match(html, /js\/scene\.js\?v=7\.9"/);
+  assert.match(html, /Ver\.7\.10 開発版/);
+  assert.match(html, /js\/scene\.js\?v=7\.10"/);
 });
 
 test("an evolved phoenix that wins a contest gets the victory scene", () => {

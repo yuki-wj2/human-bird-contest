@@ -763,7 +763,82 @@ function phoenixPainted(k, p, t) {
     paint("phoenix-bench", 320, 316, 1, Math.round(p * (n - 1)));
     return true;
   }
+  // Everyday scenes (Ver.7.10): the painted phoenix with drawn props, in
+  // place of the small drawn phoenix. Meals and bird food are on a side
+  // table, protein is a flex beside the shaker, work lifts a box overhead
+  // with the arms-up picture, and sleep lies the standing picture down on a
+  // mat, on a pillow and under a blanket, in a dimmed room.
+  if (
+    (k === "meal" || k === "birdfood" || k === "protein") &&
+    ready("phoenix-stand", "phoenix-idle")
+  ) {
+    sideTable(k, t);
+    ellipse(296, 316, 62, 8, "#081b2a66");
+    const breath = 1 + Math.sin(t * 3) * 0.01;
+    local(
+      296,
+      316,
+      () => paint(k === "protein" ? "phoenix-idle" : "phoenix-stand", 0, 0),
+      breath,
+    );
+    return true;
+  }
+  if (k === "work" && ready("phoenix-pull")) {
+    const x = 320 + Math.sin(t * 1.5) * 30,
+      lift = Math.abs(Math.sin(t * 3)) * 3;
+    ellipse(x, 316, 54, 8, "#081b2a66");
+    paint("phoenix-pull", x, 316 - lift);
+    cardboard(x, 66 - lift);
+    return true;
+  }
+  if (k === "sleep" && ready("phoenix-stand")) {
+    rect(0, 0, 640, 360, "#08142c88");
+    rect(150, 286, 340, 16, "#2c4a6b");
+    rect(150, 284, 340, 4, "#4d6f93");
+    ellipse(250, 282, 30, 9, "#dfe7f0");
+    local(458, 258, () => paint("phoenix-stand", 0, 0), 0.84, -Math.PI / 2);
+    // A blanket from the waist to the feet.
+    g.fillStyle = "#3d5f8c";
+    g.beginPath();
+    g.roundRect(338, 232, 140, 62, 16);
+    g.fill();
+    rect(338, 244, 140, 5, "#5c80ad");
+    label("Z  z  z", 236, 150 + Math.sin(t * 2) * 6, 20);
+    return true;
+  }
   return false;
+}
+// The side table for the phoenix's meals: a bowl with steam, a dish of bird
+// food, or a protein shaker.
+function sideTable(k, t) {
+  rect(392, 240, 104, 9, "#5a3b28");
+  rect(400, 249, 7, 67, "#3d2718");
+  rect(481, 249, 7, 67, "#3d2718");
+  if (k === "meal") {
+    ellipse(444, 232, 26, 9, "#f4efe4");
+    shape("M418 232 Q444 262 470 232Z", "#b8412f");
+    line([452, 206], [480, 228], 3, "#c89a5a");
+    line([456, 204], [482, 225], 3, "#c89a5a");
+    for (let i = 0; i < 3; i++) {
+      const y = 222 - ((t * 18 + i * 9) % 26);
+      line([434 + i * 10, y], [436 + i * 10, y - 8], 2, "#ffffff55");
+    }
+  } else if (k === "birdfood") {
+    ellipse(444, 236, 30, 7, "#8a5a2b");
+    for (let i = 0; i < 9; i++)
+      ellipse(426 + i * 4.5, 232 - (i % 3), 2.6, 1.9, "#e8c76a");
+  } else {
+    rect(434, 198, 22, 40, "#e8edf2");
+    rect(432, 192, 26, 8, "#2a6b8f");
+    rect(437, 212, 16, 10, "#f2b33d");
+  }
+}
+// A cardboard box for the phoenix's part-time job, its bottom at y.
+function cardboard(x, y) {
+  rect(x - 50, y - 46, 100, 46, "#b9874f");
+  rect(x - 50, y - 46, 100, 6, "#d3a66c");
+  rect(x - 7, y - 46, 14, 46, "#d9c08f");
+  rect(x - 50, y - 2, 100, 2, "#7d5733");
 }
 function athlete(k, p, t) {
   const stage = birdStage();
@@ -1243,12 +1318,13 @@ function pilot(f, air) {
   const stage = birdStage(),
     colors = featherColors[0];
   // The phoenix flies on its own wings: no airfoil and no pilot. In a
-  // takeoff (Ver.7.9) it is the wings-spread picture in a warm glow, its feet
+  // takeoff (Ver.7.9) and a glide (Ver.7.10) it is the wings-spread picture
+  // in a warm glow, its feet
   // on the ground shadow before it lifts off, bobbing and swelling a little
   // with each wing beat.
   if (stage === 4) {
     phoenixArt();
-    if (f.k && ready("phoenix-fly")) {
+    if (ready("phoenix-fly")) {
       const beat = (Math.sin(f.t * 8) + 1) / 2,
         glow = g.createRadialGradient(0, -5, 10, 0, -5, 115);
       glow.addColorStop(0, "#ffc25a66");
@@ -1334,12 +1410,14 @@ function pilot(f, air) {
       "#f2b33d",
     );
 }
-// Shown from the moment a takeoff first reaches 10m until it lands.
+// Shown from the moment a takeoff first reaches 10m until it lands. The
+// phoenix is taller than the pilot, so for it the banner sits to the right
+// of its wings instead of over its head (Ver.7.10).
 function tenBanner(f) {
   const age = f.t - (f.tenAt ?? f.t),
     pop = 1 + 0.35 * Math.exp(-age * 5);
   local(
-    320,
+    birdStage() === 4 ? 520 : 320,
     100,
     () => {
       g.fillStyle = "#10253ee6";
@@ -1405,10 +1483,18 @@ function draw() {
   let p = (1 - Math.cos(q * 2 * Math.PI * (task?.a[4] ? task.n : 1))) / 2;
   athlete(k, p, t);
   rect(14, 29, 141, 32, "#153643dd");
-  label("¥ " + s.money.toLocaleString("ja-JP"), 26, 51, 18);
+  moneyLabel();
   rect(486, 29, 140, 32, "#153643dd");
   label("体力 " + s.energy + "   満腹 " + s.hunger, 496, 50, 14);
   if (task) rect(0, 354, 640 * q, 6, "#ffcb65");
+}
+// The money in the top-left box. From about 10 million yen the text would
+// run past the box, so the font shrinks to fit it (Ver.7.10).
+function moneyLabel() {
+  const str = "¥ " + s.money.toLocaleString("ja-JP");
+  g.font = "bold 18px system-ui";
+  const w = g.measureText?.(str)?.width || 0;
+  label(str, 26, 51, w > 120 ? Math.max(9, Math.floor((18 * 120) / w)) : 18);
 }
 // Foot positions relative to the hip. During stance the foot travels
 // backwards at the speed of the belt. Swing uses a lifted recovery arc.
