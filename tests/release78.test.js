@@ -93,14 +93,15 @@ test("production game.js is /test/ with only the save differences", () => {
   assert.equal(asPreview, preview);
 });
 
-test("production scene.js is the /test/ scene", () => {
+// /test/ has moved on to Ver.7.9 (the takeoff uses the wings-spread picture
+// instead of the fire GIF), so the scenes are no longer compared line by
+// line; the next release compares them again. Production stays Ver.7.8.
+test("production scene.js has the Ver.7.8 phoenix pictures", () => {
   const scene = fs.readFileSync("js/scene.js", "utf8");
-  assert.equal(
-    scene,
-    fs
-      .readFileSync("test/js/scene.js", "utf8")
-      .replace("(test/art/athlete-", "(art/athlete-"),
-  );
+  assert.match(scene, /function phoenixPainted\(/);
+  assert.match(scene, /"phoenix-jump": \{/);
+  assert.doesNotMatch(scene, /phoenix-fly/);
+  assert.ok(fs.existsSync("art/athlete-phoenix-jump.webp"));
   for (const f of [
     "athlete-phoenix-stand",
     "athlete-phoenix-idle",
@@ -108,7 +109,6 @@ test("production scene.js is the /test/ scene", () => {
     "athlete-phoenix-squat-1",
     "athlete-phoenix-squat-2",
     "athlete-phoenix-bench",
-    "athlete-phoenix-jump",
     "athlete-phoenix-run",
     "phoenix-victory",
   ])

@@ -17,7 +17,7 @@ const phoenixArt = [
   "phoenix-squat-1",
   "phoenix-squat-2",
   "phoenix-bench",
-  "phoenix-jump",
+  "phoenix-fly",
   "phoenix-run",
 ];
 // A 2D context that accepts every call and records which images it draws.
@@ -168,7 +168,8 @@ test("the phoenix runs and takes off in the fire pictures", () => {
   run("s.phoenix=true;draw()");
   assert.match(frame(run, "run", 0.3), /athlete-phoenix-run/);
   assert.match(frame(run, "event", 0.3), /athlete-phoenix-run/);
-  // Takeoff uses the fire-wrapped jump; a glide keeps the drawn phoenix.
+  // Takeoff uses the wings-spread picture (Ver.7.9); a glide keeps the drawn
+  // phoenix.
   const flying = (k) => {
     run("drawn.length=0;task=null;flight=null;" + ready + "fly(" + k + ")");
     run("flight.h=3;flight.t=1.2;draw()");
@@ -176,8 +177,8 @@ test("the phoenix runs and takes off in the fire pictures", () => {
     run("flight=null");
     return out;
   };
-  assert.match(flying(1), /athlete-phoenix-jump/);
-  assert.doesNotMatch(flying(0), /phoenix-jump/);
+  assert.match(flying(1), /athlete-phoenix-fly/);
+  assert.doesNotMatch(flying(0), /phoenix-fly/);
 });
 
 test("the human athlete still uses the athlete pictures", () => {
@@ -210,10 +211,10 @@ test("a Ver.7.7 save of an evolved phoenix loads and shows the pictures", () => 
   assert.match(frame(run, "idle"), /athlete-phoenix-stand/);
 });
 
-test("the dev page says Ver.7.8", () => {
+test("the dev page says Ver.7.9", () => {
   const html = fs.readFileSync("test/index.html", "utf8");
-  assert.match(html, /Ver\.7\.8 開発版/);
-  assert.match(html, /js\/scene\.js\?v=7\.8"/);
+  assert.match(html, /Ver\.7\.9 開発版/);
+  assert.match(html, /js\/scene\.js\?v=7\.9"/);
 });
 
 test("an evolved phoenix that wins a contest gets the victory scene", () => {

@@ -55,7 +55,8 @@ SOURCES = {
     "phoenix-squat-1": "phoenix-squat-up-user.png",  # スクワット・立つ（透明背景）
     "phoenix-squat-2": "phoenix-squat-down-user.png",  # スクワット・しゃがむ（透明背景）
     "phoenix-bench": "phoenix-bench-user.gif",  # ベンチプレス GIF 640x360・30 コマ（最初は黒から白へ明るくなる）
-    "phoenix-jump": "phoenix-fire-jump-user.gif",  # 炎をまとって飛び上がる GIF 360x640・30 コマ（黒背景）
+    "phoenix-jump": "phoenix-fire-jump-user.gif",  # 炎をまとって飛び上がる GIF 360x640・30 コマ（黒背景）。Ver.7.9 から使っていない
+    "phoenix-fly": "phoenix-victory-user.png",  # 翼を広げて跳び上がる絵（透明背景 2048x2048）。離陸と大会優勝で使う
     "phoenix-run": "phoenix-run-user.gif",  # 走る GIF 360x640・30 コマ（黒背景）
 }
 
@@ -386,6 +387,17 @@ def fire_cut(rgb, R=31):
     return Image.fromarray(np.dstack([col, a]).astype(np.uint8), "RGBA")
 
 
+def make_phoenix_fly():
+    # 離陸（Ver.7.9）: 炎の GIF は黒背景の暗い光が四角く残ったので、透明背景の
+    # 翼を広げた絵に替えた。画面で頭から足まで約 200 px にし、2 倍の細かさで
+    # 保存する。位置合わせは足の下（不透明な一番下の行）と、絵の横の中央。
+    im = Image.open(SRC / SOURCES["phoenix-fly"]).convert("RGBA")
+    x0, y0, x1, y1 = bbox(im.getchannel("A"), 8)
+    s = 2 * 200 / (y1 - y0)
+    save(resized(im.crop((x0, y0, x1, y1)), s), "athlete-phoenix-fly.webp")
+    return {"ax": (x1 - x0) / 2 * s, "ay": (y1 - y0) * s, "s": 0.5}
+
+
 def make_phoenix_gif(name, s, feet):
     # 30 コマ・毎秒 10 コマで一周する GIF。全コマ共通の枠で切り抜き、s 倍に
     # 縮めて 1 枚に並べる。30 コマあって重いので、ほかの絵と違い画面と同じ
@@ -427,6 +439,7 @@ MAKERS = {
     # 画面で高さ約 230 px（離陸）・約 250 px（走る）にする
     "phoenix-jump": lambda: make_phoenix_gif("phoenix-jump", 0.36, 600),
     "phoenix-run": lambda: make_phoenix_gif("phoenix-run", 0.4, 610),
+    "phoenix-fly": make_phoenix_fly,
 }
 
 if __name__ == "__main__":
