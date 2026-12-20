@@ -1,4 +1,4 @@
-// Ver.7.6 release: the Ver.7.5 evolution picture and the Ver.7.6 flight
+// Ver.7.6 release (still checked in Ver.7.8): the Ver.7.5 evolution picture and the Ver.7.6 flight
 // rewards and flight cup in production, on the save key human-bird-v4,
 // reading saves written by Ver.7.4.
 const { test } = require("node:test");
@@ -6,7 +6,6 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const fs = require("node:fs");
 const prod = fs.readFileSync("js/game.js", "utf8");
-const preview = fs.readFileSync("test/js/game.js", "utf8");
 const saveKey = "human-bird-v4";
 // A save as Ver.7.4 writes it: bird food and phoenix fields, an empty ledger,
 // and no flight reward or cup fields.
@@ -69,17 +68,8 @@ function game(store) {
   return (code) => vm.runInContext(code, context);
 }
 
-// /test/ has moved on to the Ver.7.7 preview (contest growth and the
-// contest arena), so production is no longer compared with it line by line
-// here; the next release PR compares them again. Production must stay Ver.7.6.
-test("production has none of the Ver.7.7 preview features", () => {
-  assert.doesNotMatch(prod, /contestGrowth|eventGrowth|cupGrowth/);
-  assert.match(prod, /key = "human-bird-v4"/);
-  assert.doesNotMatch(prod, /human-bird-test|開発版/);
-  assert.match(preview, /contestGrowth/);
-  assert.doesNotMatch(fs.readFileSync("js/scene.js", "utf8"), /function arena\(/);
-});
-
+// Production has since moved on to Ver.7.8 (tests/release78.test.js);
+// the Ver.7.6 features are still checked below.
 test("a Ver.7.4 save loads with no gifted food and no cup", () => {
   const db = new Map([[saveKey, JSON.stringify(v74Save)]]);
   const run = game(db);

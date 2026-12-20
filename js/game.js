@@ -275,6 +275,39 @@ const cupFee = 300,
     [300, 0],
   ];
 const cupNames = ["滑空部門", "自力羽ばたき部門"];
+// Contest growth (Ver.7.7): taking part in a contest also trains the body,
+// a little less than a full training set (bench +8, pull-up +7, squat +8,
+// run +7 at 10 reps). It is added to the growth that comes with sleep.
+// HYROX-style contest: back, legs and endurance. Flight cup: the glide
+// division uses legs and endurance, the takeoff division chest and back.
+const eventGrowth = [
+    ["back", 4, 30],
+    ["legs", 5, 40],
+    ["cardio", 5, 45],
+  ],
+  cupGrowth = [
+    [
+      ["legs", 3, 20],
+      ["cardio", 3, 20],
+    ],
+    [
+      ["chest", 3, 20],
+      ["back", 3, 20],
+    ],
+  ];
+// The HYROX-style contest is a 2km race in the arena (scene.js draws it).
+const eventStation = (q) => "ランニング " + (Math.min(1, q) * 2).toFixed(1) + "km";
+// Trains each part and says, for the message, how much it grows after sleep.
+function contestGrowth(list) {
+  const gains = [];
+  for (const [p, n, fatigue] of list) {
+    const before = s.pending[p];
+    train(p, n, fatigue);
+    if (s.pending[p] > before)
+      gains.push(parts[p] + "＋" + (s.pending[p] - before));
+  }
+  return gains.length ? "・成長 " + gains.join(" ") + "（睡眠後）" : "";
+}
 function random(seed) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -354,11 +387,41 @@ function evolve() {
 }
 // The moment of evolving shows the phoenix picture over the game, with a
 // flash and a glow around it. A tap anywhere, the button or Esc closes it.
-function showEvolution() {
+// The same scene, with the victory picture, celebrates a contest win once
+// evolved (Ver.7.8): 1st place in the flight cup, or the top prize in the
+// HYROX-style contest.
+const celebrations = {
+  evolve: ["art/phoenix-evolve.webp", 720, 1218, "フェニックスに進化した！"],
+  victory: ["art/phoenix-victory.webp", 720, 909, "優勝！"],
+};
+function showEvolution(kind = "evolve", caption) {
   const box = $("evolution");
   if (!box) return;
+  const [src, w, h, text] = celebrations[kind],
+    img = $("evolution-art");
+  if (img) {
+    img.src = src;
+    img.width = w;
+    img.height = h;
+    img.alt =
+      kind === "victory"
+        ? "優勝して喜ぶフェニックス"
+        : "フェニックスに進化した選手";
+  }
+  const title = $("evolution-title");
+  if (title) title.textContent = caption || text;
   box.hidden = false;
   $("evolution-close")?.focus?.();
+}
+// Fetch the victory picture before a contest, so it is ready at the finish.
+let victoryLoaded = false;
+function preloadVictory() {
+  if (!s.phoenix || victoryLoaded || typeof Image !== "function") return;
+  victoryLoaded = true;
+  new Image().src = celebrations.victory[0];
+}
+function celebrateWin(name) {
+  if (s.phoenix) showEvolution("victory", name + " 優勝！");
 }
 function hideEvolution() {
   const box = $("evolution");
@@ -617,7 +680,7 @@ function render() {
           (birdStage() < 3
             ? "鳥感アップまであと" + (5 - (s.birdfood % 5)) + "回"
             : s.birdfood + "回食べた"),
-        event: "体力−40・1日1回",
+        event: "体力−40・1日1回・背中/脚力/持久力が育つ",
         upgrade: wingNames[s.wing + 1],
       };
       const action = btn(
@@ -664,7 +727,10 @@ function render() {
         !!cupReason(k),
         yen(cupFee) +
           " ・ " +
-          (cupReason(k) || "1日1回・10人で順位を競う"),
+          (cupReason(k) ||
+            "1日1回・10人で順位を競う・" +
+              (k ? "胸筋/背中" : "脚力/持久力") +
+              "が育つ"),
       ).className = "cup";
     const board = document.createElement("div");
     board.className = "ranking";
@@ -714,6 +780,7 @@ function start(k) {
     n = reps(k);
 
   task = { k, a: [...a], t: 0, n };
+  if (k === "event") preloadVictory();
   if (a[4]) task.a[3] *= n / 10;
   render();
 }
@@ -805,10 +872,8 @@ function completeTask() {
     cash(prize);
     s.eventDay = s.day;
     s.hunger = cap(s.hunger - 15);
-    train("back", 4, 30);
-    train("legs", 5, 40);
-    train("cardio", 7, 45);
-    msg = "大会賞金 ＋" + yen(prize);
+    msg = "大会賞金 ＋" + yen(prize) + contestGrowth(eventGrowth);
+    if (prize === 3000) celebrateWin("HYROX風大会");
   }
   task = null;
 }
@@ -817,6 +882,7 @@ function fly(k, cup = false) {
   if (writing || syncState() || flight || task || s.energy < (k ? 15 : 10))
     return;
   if (cup && cupReason(k)) return;
+  if (cup) preloadVictory();
   flight = {
     k,
     cup,
@@ -877,14 +943,18 @@ function completeFlight() {
       [money, feed] = cupPrizes[rank - 1] || [0, 0];
     cash(money);
     s.feed = Math.min(99, s.feed + feed);
-    if (rank === 1) s.cupWins++;
+    if (rank === 1) {
+      s.cupWins++;
+      celebrateWin("飛行大会");
+    }
     s.cupBest[f.k] = s.cupBest[f.k] ? Math.min(s.cupBest[f.k], rank) : rank;
     msg +=
       "　飛行大会 " +
       rank +
       "位！" +
       (money ? " 賞金 ＋" + yen(money) : "") +
-      (feed ? "・鳥の餌×" + feed : "");
+      (feed ? "・鳥の餌×" + feed : "") +
+      contestGrowth(cupGrowth[f.k]);
     tab = 3;
     return;
   }
@@ -939,9 +1009,7 @@ function tick(now) {
     let q = Math.min(1, task.t / task.a[3]);
     $("message").textContent =
       (task.k === "event"
-        ? q < 0.5
-          ? "そり押し"
-          : "ウェイト運び"
+        ? "大会 " + eventStation(q)
         : task.a[0]) +
       " " +
       (task.a[4]
