@@ -387,11 +387,41 @@ function evolve() {
 }
 // The moment of evolving shows the phoenix picture over the game, with a
 // flash and a glow around it. A tap anywhere, the button or Esc closes it.
-function showEvolution() {
+// The same scene, with the victory picture, celebrates a contest win once
+// evolved (Ver.7.8): 1st place in the flight cup, or the top prize in the
+// HYROX-style contest.
+const celebrations = {
+  evolve: ["art/phoenix-evolve.webp", 720, 1218, "フェニックスに進化した！"],
+  victory: ["art/phoenix-victory.webp", 720, 909, "優勝！"],
+};
+function showEvolution(kind = "evolve", caption) {
   const box = $("evolution");
   if (!box) return;
+  const [src, w, h, text] = celebrations[kind],
+    img = $("evolution-art");
+  if (img) {
+    img.src = src;
+    img.width = w;
+    img.height = h;
+    img.alt =
+      kind === "victory"
+        ? "優勝して喜ぶフェニックス"
+        : "フェニックスに進化した選手";
+  }
+  const title = $("evolution-title");
+  if (title) title.textContent = caption || text;
   box.hidden = false;
   $("evolution-close")?.focus?.();
+}
+// Fetch the victory picture before a contest, so it is ready at the finish.
+let victoryLoaded = false;
+function preloadVictory() {
+  if (!s.phoenix || victoryLoaded || typeof Image !== "function") return;
+  victoryLoaded = true;
+  new Image().src = celebrations.victory[0];
+}
+function celebrateWin(name) {
+  if (s.phoenix) showEvolution("victory", name + " 優勝！");
 }
 function hideEvolution() {
   const box = $("evolution");
@@ -750,6 +780,7 @@ function start(k) {
     n = reps(k);
 
   task = { k, a: [...a], t: 0, n };
+  if (k === "event") preloadVictory();
   if (a[4]) task.a[3] *= n / 10;
   render();
 }
@@ -842,6 +873,7 @@ function completeTask() {
     s.eventDay = s.day;
     s.hunger = cap(s.hunger - 15);
     msg = "大会賞金 ＋" + yen(prize) + contestGrowth(eventGrowth);
+    if (prize === 3000) celebrateWin("HYROX風大会");
   }
   task = null;
 }
@@ -850,6 +882,7 @@ function fly(k, cup = false) {
   if (writing || syncState() || flight || task || s.energy < (k ? 15 : 10))
     return;
   if (cup && cupReason(k)) return;
+  if (cup) preloadVictory();
   flight = {
     k,
     cup,
@@ -910,7 +943,10 @@ function completeFlight() {
       [money, feed] = cupPrizes[rank - 1] || [0, 0];
     cash(money);
     s.feed = Math.min(99, s.feed + feed);
-    if (rank === 1) s.cupWins++;
+    if (rank === 1) {
+      s.cupWins++;
+      celebrateWin("飛行大会");
+    }
     s.cupBest[f.k] = s.cupBest[f.k] ? Math.min(s.cupBest[f.k], rank) : rank;
     msg +=
       "　飛行大会 " +

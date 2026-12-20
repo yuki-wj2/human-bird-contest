@@ -52,8 +52,14 @@ function game(data, loaded = true) {
     setAttribute() {},
     getContext: () => ctx,
   });
+  // Elements looked up by id keep their state, so a test can read them.
+  const els = {};
   const context = vm.createContext({
-    document: { getElementById: element, createElement: element },
+    document: {
+      getElementById: (id) => (els[id] ??= element()),
+      createElement: element,
+    },
+    els,
     window: { addEventListener() {} },
     performance: { now: () => 0 },
     requestAnimationFrame() {},
@@ -208,4 +214,57 @@ test("the dev page says Ver.7.8", () => {
   const html = fs.readFileSync("test/index.html", "utf8");
   assert.match(html, /Ver\.7\.8 開発版/);
   assert.match(html, /js\/scene\.js\?v=7\.8"/);
+});
+
+test("an evolved phoenix that wins a contest gets the victory scene", () => {
+  const shown = (run) =>
+    JSON.parse(
+      run(
+        "JSON.stringify([els.evolution.hidden, els['evolution-title']." +
+          "textContent, els['evolution-art'].src])",
+      ),
+    );
+  // Flight cup, 1st place.
+  const cup = game();
+  cup("s.phoenix=true;els.evolution.hidden=true;" + ready);
+  cup("fly(0,true);flight.z=500;end()");
+  assert.match(cup("msg"), /飛行大会 1位/);
+  assert.deepEqual(shown(cup), [
+    false,
+    "飛行大会 優勝！",
+    "art/phoenix-victory.webp",
+  ]);
+  // HYROX-style contest, top prize.
+  const hyrox = game();
+  hyrox(
+    "s.phoenix=true;els.evolution.hidden=true;s.back=s.legs=s.cardio=100;" +
+      ready,
+  );
+  hyrox("start('event');finish()");
+  assert.match(hyrox("msg"), /3,000/);
+  assert.deepEqual(shown(hyrox).slice(0, 2), [false, "HYROX風大会 優勝！"]);
+  // The evolution itself still shows its own picture.
+  const evo = game();
+  evo(
+    "s.birdfood=15;s.chest=s.back=s.legs=s.cardio=95;" +
+      "els.evolution.hidden=true;confirm=()=>true;evolve()",
+  );
+  assert.deepEqual(shown(evo), [
+    false,
+    "フェニックスに進化した！",
+    "art/phoenix-evolve.webp",
+  ]);
+});
+
+test("a human win, or a lower place, shows no victory scene", () => {
+  const human = game();
+  human("s.phoenix=false;s.birdfood=0;els.evolution.hidden=true;" + ready);
+  human("fly(0,true);flight.z=500;end()");
+  assert.match(human("msg"), /飛行大会 1位/);
+  assert.equal(human("els.evolution.hidden"), true);
+  const low = game();
+  low("s.phoenix=true;els.evolution.hidden=true;" + ready);
+  low("fly(0,true);flight.z=60;end()");
+  assert.doesNotMatch(low("msg"), /飛行大会 1位/);
+  assert.equal(low("els.evolution.hidden"), true);
 });
