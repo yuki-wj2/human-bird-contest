@@ -137,17 +137,17 @@ test("a Ver.7.1 tab left open can read a Ver.7.2 save", () => {
   assert.equal(game(v72, db)("s.money"), money);
 });
 
-test("production page shows Ver.7.6 and loads the new files", () => {
+test("production page shows Ver.7.8 and loads the new files", () => {
   const html = fs.readFileSync("index.html", "utf8");
-  assert.match(html, /<title>人間鳥コンテスト Ver\.7\.6<\/title>/);
-  assert.match(html, /<small>Ver\.7\.6<\/small>/);
+  assert.match(html, /<title>人間鳥コンテスト Ver\.7\.8<\/title>/);
+  assert.match(html, /<small>Ver\.7\.8<\/small>/);
   assert.doesNotMatch(html, /開発版/);
-  assert.match(html, /js\/game\.js\?v=7\.6"/);
+  assert.match(html, /js\/game\.js\?v=7\.8"/);
   assert.match(html, /style\.css\?v=7\.6"/);
   assert.match(html, /title\.css\?v=\d+"/);
-  assert.match(html, /js\/scene\.js\?v=7\.4"/);
+  assert.match(html, /js\/scene\.js\?v=7\.8"/);
   assert.match(html, /js\/title\.js\?v=\d+"/);
-  assert.match(html, /<p class="version">Ver\.7\.6<\/p>/);
+  assert.match(html, /<p class="version">Ver\.7\.8<\/p>/);
 });
 
 test("every athlete image the production scene asks for is in art/", () => {
