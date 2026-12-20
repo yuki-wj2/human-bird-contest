@@ -410,7 +410,7 @@ const art = {
   "phoenix-squat-1": { ax: 192.24, ay: 452.44, s: 0.5 },
   "phoenix-squat-2": { ax: 192.24, ay: 375.17, s: 0.5 },
   "phoenix-bench": { ax: 224, ay: 358, s: 0.52, frames: 10, fw: 551, fh: 360 },
-  "phoenix-jump": { ax: 64.44, ay: 215.64, s: 1, frames: 30, fw: 129, fh: 230 },
+  "phoenix-fly": { ax: 158.49, ay: 400, s: 0.5 },
   "phoenix-run": { ax: 71.6, ay: 243.6, s: 1, frames: 30, fw: 143, fh: 255 },
 };
 const load = (name) =>
@@ -1243,18 +1243,27 @@ function pilot(f, air) {
   const stage = birdStage(),
     colors = featherColors[0];
   // The phoenix flies on its own wings: no airfoil and no pilot. In a
-  // takeoff it is the fire-wrapped jump (30 frames at 10 per second), its
-  // feet on the ground shadow before it lifts off.
+  // takeoff (Ver.7.9) it is the wings-spread picture in a warm glow, its feet
+  // on the ground shadow before it lifts off, bobbing and swelling a little
+  // with each wing beat.
   if (stage === 4) {
     phoenixArt();
-    if (f.k && ready("phoenix-jump"))
+    if (f.k && ready("phoenix-fly")) {
+      const beat = (Math.sin(f.t * 8) + 1) / 2,
+        glow = g.createRadialGradient(0, -5, 10, 0, -5, 115);
+      glow.addColorStop(0, "#ffc25a66");
+      glow.addColorStop(1, "#ff6a1f00");
+      g.fillStyle = glow;
+      g.beginPath();
+      g.arc(0, -5, 115, 0, Math.PI * 2);
+      g.fill();
       local(
         0,
-        95,
-        () => paint("phoenix-jump", 0, 0, 1, Math.floor(f.t * 10) % 30),
-        1.25,
+        95 - beat * 4 * f.stroke,
+        () => paint("phoenix-fly", 0, 0),
+        1 + beat * 0.03 * f.stroke,
       );
-    else local(0, 20, () => phoenix(f.t, 0.1 - angle * 0.8), 0.85);
+    } else local(0, 20, () => phoenix(f.t, 0.1 - angle * 0.8), 0.85);
     return;
   }
   if (stage >= 3)
