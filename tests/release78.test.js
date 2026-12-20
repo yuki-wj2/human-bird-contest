@@ -74,23 +74,15 @@ function game(store) {
   return (code) => vm.runInContext(code, context);
 }
 
-test("production game.js is /test/ with only the save differences", () => {
-  const asPreview = prod
-    .replace('key = "human-bird-v4"', 'key = "human-bird-test"')
-    .replace(
-      "  s = { ...fresh(), ...(current || backup) };",
-      "  const legacy =\n" +
-        '    raw === null && !backup ? parseSave(readSave("human-bird-v4")) : null;\n' +
-        "  s = { ...fresh(), ...(current || backup || legacy) };",
-    )
-    .replace(
-      "      // An empty ledger keeps the save readable by a Ver.7.1 tab that is still\n" +
-        "      // open, which treats a save without one as unreadable.\n" +
-        "      const data = JSON.stringify({ ...s, ledger: [] });",
-      "      const data = JSON.stringify(s);",
-    )
-    .replace('"保存済み"', '"開発版・保存済み"');
-  assert.equal(asPreview, preview);
+// /test/ has moved on to Ver.7.10 (its advice line also points to bird food,
+// the flight cup and flight rewards), so game.js is no longer compared line by
+// line; the next release compares it again. The save handling still differs
+// only by the save key, the legacy read and the empty ledger.
+test("production game.js keeps the Ver.7.8 save handling", () => {
+  assert.match(prod, /key = "human-bird-v4"/);
+  assert.match(prod, /JSON\.stringify\(\{ \.\.\.s, ledger: \[\] \}\)/);
+  assert.match(preview, /key = "human-bird-test"/);
+  assert.doesNotMatch(prod, /function cupAdvice\(/);
 });
 
 // /test/ has moved on to Ver.7.9 (the takeoff uses the wings-spread picture
