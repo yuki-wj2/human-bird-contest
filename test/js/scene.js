@@ -810,10 +810,17 @@ function phoenixPainted(k, p, t) {
 }
 // The side table for the phoenix's meals: a bowl with steam, a dish of bird
 // food, or a protein shaker.
-function sideTable(k, t) {
+function sideTable(k, t, inHand = false) {
   rect(392, 240, 104, 9, "#5a3b28");
   rect(400, 249, 7, 67, "#3d2718");
   rect(481, 249, 7, 67, "#3d2718");
+  // The 3D athlete already holds the dish or shaker.
+  if (inHand) {
+    ellipse(444, 237, 30, 4, "#eee8da");
+    rect(452, 210, 18, 26, "#c5ebffad");
+    rect(454, 218, 14, 16, "#70b9e6cc");
+    return;
+  }
   if (k === "meal") {
     ellipse(444, 232, 26, 9, "#f4efe4");
     shape("M418 232 Q444 262 470 232Z", "#b8412f");
@@ -842,11 +849,10 @@ function cardboard(x, y) {
 }
 function athlete(k, p, t) {
   const stage = birdStage();
-  // Once evolved, the phoenix takes the athlete's place in every pose: the
-  // painted one where there is a picture, otherwise the drawn one, which beats
-  // its wings with the movement (gently when idle).
+  // Keep the illustrations and the original canvas phoenix as fallbacks
+  // while the 3D model loads, or if WebGL 2 is unavailable.
   if (stage === 4) {
-    if (!phoenixPainted(k, p, t)) {
+    if (!window.phoenixView?.gym(k, p, t) && !phoenixPainted(k, p, t)) {
       ellipse(320, 318, 90, 9, "#081b2a66");
       const flap =
         k === "idle" || k === "sleep"
@@ -1323,6 +1329,7 @@ function pilot(f, air) {
   // on the ground shadow before it lifts off, bobbing and swelling a little
   // with each wing beat.
   if (stage === 4) {
+    if (window.phoenixView?.fly(f, air)) return;
     phoenixArt();
     if (ready("phoenix-fly")) {
       const beat = (Math.sin(f.t * 8) + 1) / 2,
@@ -1471,6 +1478,7 @@ function sky(f) {
   if (f.k && f.peak >= 10) tenBanner(f);
 }
 function draw() {
+  if (window.phoenixView?.covered) return;
   g.setTransform(2, 0, 0, 2, 0, 0);
   let t = task ? task.t : performance.now() / 1000,
     k = task?.k || "idle";

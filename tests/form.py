@@ -1,4 +1,4 @@
-"""Check actual canvas pixels and joint lengths at both ends and mid-rep."""
+"""Check the painted exercises and the legacy V7.1 joint animation."""
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from pathlib import Path
@@ -18,6 +18,10 @@ with sync_playwright() as pw:
           const ctx=sheet.getContext('2d')
           const pixel=(x,y)=>g.getImageData(2*x,2*y,1,1).data.slice(0,3).join()
           const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+          // V7.2+ can draw the athlete from artwork. For these frames the
+          // bar and plate are in different places than in the vector pose.
+          const illustrated = typeof painted === 'function'
+          if (illustrated) check(ready('pull-1','pull-2','bench-1','bench-2'), 'missing exercise art')
           const original=limb, originalHead=head
           let chin,footY; const originalShoe=shoe
           shoe=(x,y,d)=>{footY=y;originalShoe(x,y,d)}
@@ -38,7 +42,24 @@ with sync_playwright() as pw:
               rect(0,0,640,360,'white')
               bones=[]
               athlete(k,p,0)
-              if(k==="pull"){
+              if(illustrated){
+                if(k==="pull"){
+                  for(let x of [250,320,390])check(pixel(x,pullBarY)==='19,41,59','bar hidden')
+                  // At the top, the head clears the bar and the feet lift.
+                  if(i===0 || i===20){
+                    check((pixel(320,52)!=='255,255,255')===(i===20),'head height')
+                    check((pixel(312,300)!=='255,255,255')===(i===0),'foot height')
+                  }
+                }else{
+                  // The near plate descends from the end of the extended arm
+                  // to the chest. The two images overlap during the crossfade.
+                  const raised=pixel(350,132)!=='255,255,255'
+                  const lowered=pixel(365,185)!=='255,255,255'
+                  check(raised || lowered,'plate missing')
+                  if(i===0)check(raised && !lowered,'plate not raised')
+                  if(i===20)check(!raised && lowered,'plate not lowered')
+                }
+              }else if(k==="pull"){
                 check(footY+7<310 && Math.abs(footY-(298-54*p))<.01,"feet must rise with hips")
                 check(bones.length===2&&bones.every(n=>Math.abs(n-37)<.01),'forearm length')
                 for(let x of [250,320,390])check(pixel(x,80)==='19,41,59','bar hidden')

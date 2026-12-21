@@ -1,0 +1,204 @@
+#title .title-tools {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: 9px;
+}
+#title .title-tools button {
+  font-size: 16px;
+  padding-inline: 4px;
+  text-align: center;
+}
+#title #phoenix-open {
+  background: linear-gradient(115deg, #ffe490, #ffae59);
+  color: #572007;
+}
+#phoenix-viewer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: #fff5dc;
+  background: radial-gradient(
+    ellipse at 50% 44%,
+    #9b3b15 0%,
+    #461327 32%,
+    #150e20 63%,
+    #060a15 97%
+  );
+}
+#phoenix-viewer::backdrop {
+  background: #060a15;
+}
+#phoenix-viewer[open] {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+#phoenix-viewer header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: max(14px, env(safe-area-inset-top))
+    max(5vw, env(safe-area-inset-right)) 0 max(5vw, env(safe-area-inset-left));
+  height: auto;
+}
+#phoenix-viewer header span {
+  color: #ffbc60;
+  font: 700 11px system-ui;
+  letter-spacing: 0.32em;
+}
+#phoenix-viewer h2 {
+  font: 900 clamp(23px, 4.5vh, 42px) serif;
+  letter-spacing: 0.17em;
+  margin: 0;
+}
+#phoenix-viewer button {
+  color: inherit;
+  touch-action: manipulation;
+}
+#phoenix-close {
+  font-size: 27px;
+  line-height: 1;
+  border-radius: 50%;
+  width: 46px;
+  border: 1px solid #ffc87870;
+  background: #110b1a66;
+}
+#phoenix-stage {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.solar-ring {
+  position: absolute;
+  width: min(77vw, 54vh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    0 0 40px #ff8b3321,
+    inset 0 0 32px #ff9b3621;
+  border: 1px solid #ffcf7866;
+  outline: 1px solid #ffb0604a;
+  outline-offset: 10px;
+}
+.solar-ring::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    #ffce8366 0deg 0.4deg,
+    transparent 0.4deg 4deg
+  );
+  mask: radial-gradient(closest-side, transparent 99%, black 99%);
+  -webkit-mask: radial-gradient(closest-side, transparent 99%, black 99%);
+}
+#phoenix-stage canvas,
+#phoenix-stage img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  touch-action: none;
+  cursor: grab;
+}
+#phoenix-stage canvas:active {
+  cursor: grabbing;
+}
+#phoenix-stage img {
+  padding: 10px;
+  filter: drop-shadow(0 0 15px #ff7a3999);
+}
+#phoenix-viewer .viewer-controls {
+  position: relative;
+  text-align: center;
+  padding: 6px 0 max(24px, env(safe-area-inset-bottom));
+}
+.viewer-controls p {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #ffe3c3;
+}
+.viewer-controls [role="group"] {
+  display: inline-flex;
+  gap: 4px;
+  border-radius: 40px;
+  padding: 4px;
+  border: 1px solid #dcac785c;
+  background: #0a091caa;
+}
+#phoenix-viewer [data-pose] {
+  min-width: min(27vw, 108px);
+  border-radius: 40px;
+}
+#phoenix-viewer [aria-pressed="true"] {
+  background: linear-gradient(115deg, #ffe790, #ff9c52);
+  color: #391729;
+}
+#phoenix-viewer.loading [role="group"],
+#phoenix-viewer.unavailable [role="group"] {
+  visibility: hidden;
+}
+#phoenix-celebration[hidden],
+#evolution.show-model img {
+  display: none;
+}
+#phoenix-celebration {
+  width: min(96vw, 760px);
+  height: min(68vh, calc(100dvh - 168px));
+  object-fit: contain;
+  filter: drop-shadow(0 0 14px #ff9a4777);
+}
+@media (max-height: 510px) {
+  #phoenix-viewer header {
+    position: absolute;
+    top: 0;
+    width: 100%;
+  }
+  #phoenix-viewer .viewer-controls {
+    padding-bottom: 6px;
+  }
+  #phoenix-viewer[open] {
+    grid-template-rows: 1fr auto;
+  }
+  .viewer-controls p {
+    margin-bottom: 5px;
+  }
+  #phoenix-celebration {
+    height: calc(100dvh - 136px);
+  }
+}
+#evolution:not(.show-model) #phoenix-celebration {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+#phoenix-viewer:not([open]) {
+  display: none;
+}
+#phoenix-zoom {
+  margin-left: auto;
+  margin-right: 10px;
+  border-radius: 24px;
+  font-size: 14px;
+  padding: 0 20px;
+  background: #110b1a66;
+  border: 1px solid #ffc87870;
+}
+#phoenix-viewer.loading #phoenix-zoom,
+#phoenix-viewer.unavailable #phoenix-zoom {
+  visibility: hidden;
+}
+#phoenix-viewer #phoenix-zoom[aria-pressed="true"] {
+  background: #ffd27a;
+  color: #391729;
+}
