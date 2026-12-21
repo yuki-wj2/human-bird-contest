@@ -202,3 +202,9 @@
   background: #ffd27a;
   color: #391729;
 }
+#title #phoenix-open[hidden] {
+  display: none;
+}
+#title #title-howto:has(+ [hidden]) {
+  grid-column: 1 / -1;
+}

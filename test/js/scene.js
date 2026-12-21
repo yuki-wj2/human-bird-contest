@@ -392,6 +392,7 @@ function nutrition(drink, q, arm, leg, bulk) {
 const artVersion = 2;
 const art = {
   idle: { ax: 85.18, ay: 490.6, s: 0.5 },
+  "idle-heavy": { ax: 129.5, ay: 748, s: 0.328 },
   "idle-muscular": { ax: 85.18, ay: 490.6, s: 0.5 },
   "pull-1": { ax: 87.97, ay: 0.23, s: 0.5 },
   "pull-2": { ax: 89.84, ay: 65.4, s: 0.5 },
@@ -452,6 +453,15 @@ function mix(first, second, p, x, y) {
 function painted(k, p, t) {
   if (k === "idle" && ready("idle")) {
     const m = (s.chest + s.back + s.legs) / 3;
+    if (s.type === "heavy" && s.fat < 78 && m < 50 && ready("idle-heavy")) {
+      ellipse(320, 316, 61, 8, "#081b2a66");
+      g.save();
+      g.translate(320, 316);
+      g.scale(1.24, 1);
+      paint("idle-heavy", 0, 0);
+      g.restore();
+      return true;
+    }
     ellipse(320, 316, 58, 8, "#081b2a66");
     paint(
       m >= 50 && ready("idle-muscular") ? "idle-muscular" : "idle",
