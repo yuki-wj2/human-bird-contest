@@ -557,6 +557,8 @@ function btn(label, fn, disabled = false, detail = "") {
   return b;
 }
 function render() {
+  const gallery = $("phoenix-open");
+  if (gallery) gallery.hidden = !s.phoenix;
   const row = (name, value) =>
     '<div class="row">' + name + "<b>" + value + "</b></div>";
   const meter = (name, v, extra = 0) =>

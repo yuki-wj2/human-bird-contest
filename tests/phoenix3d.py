@@ -24,6 +24,15 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(url)
     assert not page.evaluate("performance.getEntriesByType('resource').some(r=>r.name.includes('three.module'))")
+    assert not page.is_visible("#phoenix-open")
+    page.tap("#title-start")
+    page.wait_for_function("ready('idle-heavy','idle')")
+    def standing(kind):
+        return page.evaluate("""kind=>{s.type=kind;g.clearRect(0,0,640,360);
+            athlete("idle",0,0);return c.toDataURL()}""",kind)
+    assert standing("heavy") != standing("skinny")
+    page.evaluate("s.phoenix=true; localStorage.setItem(key,JSON.stringify(s))")
+    page.reload()
     save = page.evaluate("JSON.stringify(localStorage)")
     page.tap("#phoenix-open")
     page.wait_for_selector("#phoenix-stage img", state="hidden")
@@ -67,7 +76,7 @@ with sync_playwright() as pw:
     page.tap("#phoenix-close")
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("JSON.stringify(localStorage)") == save
-    page.tap("#title-start")
+    page.tap("#title-resume")
     for kind in ("evolve", "victory"):
         page.evaluate("kind=>showEvolution(kind)", kind)
         page.wait_for_selector("#evolution.show-model canvas")
