@@ -209,10 +209,10 @@ test("a Ver.7.7 save of an evolved phoenix loads and shows the pictures", () => 
   assert.match(frame(run, "idle"), /athlete-phoenix-stand/);
 });
 
-test("the dev page says Ver.7.13", () => {
+test("the dev page says Ver.7.14", () => {
   const html = fs.readFileSync("test/index.html", "utf8");
-  assert.match(html, /Ver\.7\.13 開発版/);
-  assert.match(html, /js\/scene\.js\?v=7\.13"/);
+  assert.match(html, /Ver\.7\.14 開発版/);
+  assert.match(html, /js\/scene\.js\?v=7\.14"/);
 });
 
 test("an evolved phoenix that wins a contest gets the victory scene", () => {

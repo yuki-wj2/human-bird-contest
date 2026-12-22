@@ -389,7 +389,7 @@ function nutrition(drink, q, arm, leg, bulk) {
 // ax/ay is the anchor in image pixels, s the canvas scale, and a sheet of
 // frames sets frames/fw/fh. A pose whose images have not loaded is drawn.
 // Bump when any athlete image changes, so browsers do not keep an old one.
-const artVersion = 3;
+const artVersion = 4;
 const art = {
   idle: { ax: 85.18, ay: 490.6, s: 0.5 },
   "idle-heavy": { ax: 129.5, ay: 748, s: 0.328 },
@@ -405,18 +405,19 @@ const art = {
   run: { ax: 148, ay: 352, s: 0.68, frames: 24, fw: 270, fh: 354 },
   work: { ax: 83, ay: 493, s: 0.5, frames: 14, fw: 166, fh: 493 },
   // The heavy build in every other pose (Ver.7.13): the slim pictures above,
-  // made rounder by tools/make_heavy_art.py, with 24 px of margin added.
+  // made rounder by tools/make_heavy_art.py, with 64 px of margin added
+  // (Ver.7.14: as round as the heavy standing picture).
   // Loaded only once a heavy athlete is on screen.
-  "protein-heavy": { ax: 127.34, ay: 514.6, s: 0.5 },
-  "pull-1-heavy": { ax: 111.97, ay: 24.23, s: 0.5 },
-  "pull-2-heavy": { ax: 113.84, ay: 89.4, s: 0.5 },
-  "bench-1-heavy": { ax: 364.87, ay: 454.95, s: 0.5 },
-  "bench-2-heavy": { ax: 364.87, ay: 454.95, s: 0.5 },
-  "sleep-heavy": { ax: 393.47, ay: 342.34, s: 0.5 },
-  "meal-heavy": { ax: 109.48, ay: 518.29, s: 0.5, frames: 9, fw: 214, fh: 548 },
-  "run-heavy": { ax: 172, ay: 376, s: 0.68, frames: 24, fw: 318, fh: 402 },
-  "squat-heavy": { ax: 204, ay: 616, s: 0.41, frames: 16, fw: 408, fh: 642 },
-  "work-heavy": { ax: 107, ay: 517, s: 0.5, frames: 14, fw: 214, fh: 541 },
+  "protein-heavy": { ax: 167.34, ay: 554.6, s: 0.5 },
+  "pull-1-heavy": { ax: 151.97, ay: 64.23, s: 0.5 },
+  "pull-2-heavy": { ax: 153.84, ay: 129.4, s: 0.5 },
+  "bench-1-heavy": { ax: 404.87, ay: 494.95, s: 0.5 },
+  "bench-2-heavy": { ax: 404.87, ay: 494.95, s: 0.5 },
+  "sleep-heavy": { ax: 433.47, ay: 382.34, s: 0.5 },
+  "meal-heavy": { ax: 149.48, ay: 558.29, s: 0.5, frames: 9, fw: 294, fh: 628 },
+  "run-heavy": { ax: 212, ay: 416, s: 0.68, frames: 24, fw: 398, fh: 482 },
+  "squat-heavy": { ax: 244, ay: 656, s: 0.41, frames: 16, fw: 488, fh: 722 },
+  "work-heavy": { ax: 147, ay: 557, s: 0.5, frames: 14, fw: 294, fh: 621 },
   // The evolved phoenix (Ver.7.8), loaded only once it is on screen.
   "phoenix-stand": { ax: 141.97, ay: 505.73, s: 0.5 },
   "phoenix-idle": { ax: 115.44, ay: 502.24, s: 0.5 },
@@ -487,7 +488,7 @@ function build(...names) {
   return heavy.every((n) => art[n]) && ready(...heavy) ? heavy : names;
 }
 // Shadows under the heavy build are a little wider.
-const wide = (rx) => (heavyLook() ? rx * 1.2 : rx);
+const wide = (rx) => (heavyLook() ? rx * 1.35 : rx);
 // The muscular build shows from an average chest/back/legs level of 50.
 function painted(k, p, t) {
   if (k === "idle" && ready("idle")) {

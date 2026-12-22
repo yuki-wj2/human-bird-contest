@@ -27,7 +27,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT / "test" / "art"
-PAD = 24  # 周りに足す余白（画像 px）
+PAD = 64  # 周りに足す余白（画像 px）
 
 # 場面ごとの設定。
 #   fw/frames: コマを横に並べたシートなら 1 コマの幅
@@ -40,26 +40,26 @@ PAD = 24  # 周りに足す余白（画像 px）
 #   keep: はだ色でも太らせない所（胴の長さ L・半分の太さ w を単位にした範囲）
 # ax/ay/s は今の scene.js の値（余白の分だけずらして表示する）。
 POSES = {
-    "protein": dict(hips=(0, 1), front=None, belly=0.75, hip=0.55, face=0.45,
+    "protein": dict(hips=(0, 1), front=None, belly=0.82, hip=0.78, face=0.38,
                     ax=103.34, ay=490.6, s=0.5),
-    "pull-1": dict(hips=(0, 1), front=None, belly=0.75, hip=0.55, face=0.45,
+    "pull-1": dict(hips=(0, 1), front=None, belly=0.82, hip=0.78, face=0.38,
                    ax=87.97, ay=0.23, s=0.5),
-    "pull-2": dict(hips=(0, 1), front=None, belly=0.75, hip=0.55, face=0.45,
+    "pull-2": dict(hips=(0, 1), front=None, belly=0.82, hip=0.78, face=0.38,
                    ax=89.84, ay=65.4, s=0.5),
-    "bench-1": dict(hips=(-1, 0), front=(0, -1), belly=0.78, hip=0.3, face=0.35,
+    "bench-1": dict(hips=(-1, 0), front=(0, -1), belly=0.86, hip=0.45, face=0.45,
                     ax=340.87, ay=430.95, s=0.5),
-    "bench-2": dict(hips=(-1, 0), front=(0, -1), belly=0.78, hip=0.3, face=0.35,
+    "bench-2": dict(hips=(-1, 0), front=(0, -1), belly=0.86, hip=0.45, face=0.45,
                     ax=340.87, ay=430.95, s=0.5),
-    "sleep": dict(hips=(-1, 0), front=(0, -1), belly=0.8, hip=0.7, face=0, limb=(10, 4),
+    "sleep": dict(hips=(-1, 0), front=(0, -1), belly=0.88, hip=0.8, face=0, limb=(10, 6),
                   axis=(-1, 0.12), roi=(0.45, 0, 1, 0.6), keep=[(-9, -1.0, -9, 9)], ax=369.47, ay=318.34, s=0.5),
-    "meal": dict(fw=166, hips=(0, 1), front=None, belly=0.75, hip=0.55, face=0.45,
+    "meal": dict(fw=166, hips=(0, 1), front=None, belly=0.82, hip=0.78, face=0.38,
                  ax=85.48, ay=494.29, s=0.5),
-    "run": dict(fw=270, hips=(0, 1), front=(1, 0), belly=0.78, hip=0.5, face=0.35, limb=(10, 7),
+    "run": dict(fw=270, hips=(0, 1), front=(1, 0), belly=0.9, hip=0.75, face=0.3, limb=(12, 8), keep=[(-3, -0.5, -3, 3)],
                 ax=148, ay=352, s=0.68),
-    "squat": dict(fw=360, hips=(0, 1), front=None, belly=0.75, hip=0.55, face=0.45,
+    "squat": dict(fw=360, hips=(0, 1), front=None, belly=0.82, hip=0.78, face=0.38,
                   ax=180, ay=592, s=0.41),
-    "work": dict(fw=166, hips=(0, 1), front=None, belly=0.15, hip=0.55, face=0.3,
-                 keep=[(0.05, 1.15, -2.6, 2.6)], ax=83, ay=493, s=0.5),
+    "work": dict(fw=166, hips=(0, 1), front=None, belly=0.4, hip=0.78, face=0,
+                 keep=[(0.05, 1.15, -2.6, 2.6), (-3, -0.4, -1.6, 1.6)], ax=83, ay=493, s=0.5),
 }
 
 
@@ -110,7 +110,7 @@ def inflate(a, pose, t):
         # 顔は目鼻がゆがむので外す（顔は warp のほおのふくらみだけで太らせる）。
         for u0, u1, v0, v1 in pose.get("keep", []) + [(-3, -0.64, -1.3, 1.3)]:
             m[(U > u0 * L) & (U < u1 * L) & (V > v0 * wd) & (V < v1 * wd)] = 0
-    sigma, D = pose.get("limb", (10, 11))
+    sigma, D = pose.get("limb", (14, 19))
     B = blur(m, sigma)
     gy, gx = np.gradient(B)
     k = D * sigma * np.sqrt(2 * np.pi)
@@ -168,16 +168,16 @@ def warp(a, pose):
     V0 = V - anchor
     shrink = np.zeros_like(V)
     for key, uc, uh, reach in (
-        ("belly", 0.28, 0.6, 2.4),  # おなか（胴の下半分）
-        ("hip", 0.75, 0.55, 2.0),  # 腰と太もも
-        ("face", -0.86, 0.28, 1.5),  # 顔（あごとほお）
+        ("belly", 0.2, 0.62, 3.2),  # おなか（胴の下半分）
+        ("hip", 0.8, 0.6, 2.3),  # 腰と太もも
+        ("face", -0.74, 0.24, 1.5),  # 顔（あごとほお）
     ):
         k = pose[key]
         if not k:
             continue
         R = reach * w * (2 if side else 1)
         shrink += k * window(U, uc * L, uh * L) * np.exp(-((V0 / R) ** 2))
-    shrink = np.minimum(shrink, 0.85)
+    shrink = np.minimum(shrink, 0.9)
     if side:
         shrink = np.where(V0 > 0, shrink, 0)
     Vs = anchor + V0 * (1 - shrink)
