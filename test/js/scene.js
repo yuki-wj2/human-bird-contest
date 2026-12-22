@@ -389,7 +389,7 @@ function nutrition(drink, q, arm, leg, bulk) {
 // ax/ay is the anchor in image pixels, s the canvas scale, and a sheet of
 // frames sets frames/fw/fh. A pose whose images have not loaded is drawn.
 // Bump when any athlete image changes, so browsers do not keep an old one.
-const artVersion = 4;
+const artVersion = 5;
 const art = {
   idle: { ax: 85.18, ay: 490.6, s: 0.5 },
   "idle-heavy": { ax: 129.5, ay: 748, s: 0.328 },

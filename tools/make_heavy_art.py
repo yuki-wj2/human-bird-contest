@@ -37,6 +37,8 @@ PAD = 64  # 周りに足す余白（画像 px）
 #   axis: 胴の向きを決めておく（タンクトップが一部しか見えない絵）
 #   roi: タンクトップを探す範囲（絵の幅・高さに対する割合 x0, y0, x1, y1）
 #   limb: 手足の太らせ（ぼかしの幅, 押し出す量）画像 px
+#   props: 動かさない道具（バーベル・ベンチ）を探す範囲。元の絵の座標 x0, y0, x1, y1。
+#          範囲の中の灰色・黒（色の薄い）画素は、ふくらませずに元の場所のまま描く
 #   keep: はだ色でも太らせない所（胴の長さ L・半分の太さ w を単位にした範囲）
 # ax/ay/s は今の scene.js の値（余白の分だけずらして表示する）。
 POSES = {
@@ -47,11 +49,14 @@ POSES = {
     "pull-2": dict(hips=(0, 1), front=None, belly=0.82, hip=0.78, face=0.38,
                    ax=89.84, ay=65.4, s=0.5),
     "bench-1": dict(hips=(-1, 0), front=(0, -1), belly=0.86, hip=0.45, face=0.45,
+                    props=[(264, 0, 450, 205), (180, 292, 566, 438)],
                     ax=340.87, ay=430.95, s=0.5),
     "bench-2": dict(hips=(-1, 0), front=(0, -1), belly=0.86, hip=0.45, face=0.45,
+                    props=[(280, 115, 450, 262), (180, 292, 566, 438)],
                     ax=340.87, ay=430.95, s=0.5),
-    "sleep": dict(hips=(-1, 0), front=(0, -1), belly=0.88, hip=0.8, face=0, limb=(10, 6),
-                  axis=(-1, 0.12), roi=(0.45, 0, 1, 0.6), keep=[(-9, -1.0, -9, 9)], ax=369.47, ay=318.34, s=0.5),
+    "sleep": dict(hips=(-1, 0), front=(0, -1), belly=0.88, hip=0.8, face=0, limb=(8, 3),
+                  axis=(-1, 0.12), roi=(0.45, 0, 1, 0.6),
+                  props=[(320, 122, 590, 190, "skin")], keep=[(-9, -1.0, -9, 9)], ax=369.47, ay=318.34, s=0.5),
     "meal": dict(fw=166, hips=(0, 1), front=None, belly=0.82, hip=0.78, face=0.38,
                  ax=85.48, ay=494.29, s=0.5),
     "run": dict(fw=270, hips=(0, 1), front=(1, 0), belly=0.9, hip=0.75, face=0.3, limb=(12, 8), keep=[(-3, -0.5, -3, 3)],
@@ -76,6 +81,23 @@ def skin_mask(a):
     mn = np.minimum(np.minimum(r, g), b)
     sat = (mx - mn) / np.maximum(mx, 1)
     return (al > 150) & (r >= g) & (g >= b) & (mx > 173) & (sat > 0.18) & (sat < 0.6) & (r - g > 20)
+
+
+def prop_mask(a, boxes):
+    """動かさない画素: 範囲の中の、色の薄い（灰色・黒・銀）画素。範囲の
+    最後に "skin" と書いたものは、はだの画素（寝ている絵の、ベッドに置いた腕）。"""
+    r, g, b, al = (a[..., i] for i in range(4))
+    mx = np.maximum(np.maximum(r, g), b)
+    mn = np.minimum(np.minimum(r, g), b)
+    gray = (al > 60) & ((mx - mn) / np.maximum(mx, 1) < 0.12)
+    skin = skin_mask(a)
+    out = np.zeros(gray.shape, bool)
+    for box in boxes:
+        x0, y0, x1, y1 = box[:4]
+        m = np.zeros(gray.shape, bool)
+        m[y0 + PAD:y1 + PAD, x0 + PAD:x1 + PAD] = True
+        out |= m & (skin if box[4:] == ("skin",) else gray)
+    return out
 
 
 def blur(m, sigma):
@@ -187,7 +209,19 @@ def warp(a, pose):
     ix, iy = inflate(a, pose, t)
     both = np.stack([ix, iy, np.zeros_like(ix), np.full_like(ix, 255)], -1)
     m = sample(both, src[..., 0], src[..., 1], premultiply=False)
-    return sample(a, m[..., 0], m[..., 1])
+    sx, sy = m[..., 0], m[..., 1]
+    if pose.get("props"):
+        # 道具の画素はゆがめない（写像を元の場所に戻す）。体が道具の上に
+        # ふくらんだ所は、道具が前に描かれる。
+        # 道具のある場所（ゆがめた先）と、道具から色を取る場所（ゆがめる元）の
+        # どちらでも、写像を元の場所に戻す。道具は元の形のまま一度だけ描かれる。
+        M = (blur(prop_mask(a, pose["props"]).astype(np.float64), 3) > 0.15)
+        M = np.clip(blur(M.astype(np.float64), 4) * 2, 0, 1)
+        Mi = np.stack([M, M, M, np.full_like(M, 255)], -1)
+        P = np.maximum(M, sample(Mi, sx, sy, premultiply=False)[..., 0])
+        sx = sx + (xx - sx) * P
+        sy = sy + (yy - sy) * P
+    return sample(a, sx, sy)
 
 
 def sample(a, x, y, premultiply=True):
