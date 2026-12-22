@@ -389,7 +389,7 @@ function nutrition(drink, q, arm, leg, bulk) {
 // ax/ay is the anchor in image pixels, s the canvas scale, and a sheet of
 // frames sets frames/fw/fh. A pose whose images have not loaded is drawn.
 // Bump when any athlete image changes, so browsers do not keep an old one.
-const artVersion = 2;
+const artVersion = 3;
 const art = {
   idle: { ax: 85.18, ay: 490.6, s: 0.5 },
   "idle-heavy": { ax: 129.5, ay: 748, s: 0.328 },
@@ -404,6 +404,19 @@ const art = {
   meal: { ax: 85.48, ay: 494.29, s: 0.5, frames: 9, fw: 166, fh: 500 },
   run: { ax: 148, ay: 352, s: 0.68, frames: 24, fw: 270, fh: 354 },
   work: { ax: 83, ay: 493, s: 0.5, frames: 14, fw: 166, fh: 493 },
+  // The heavy build in every other pose (Ver.7.13): the slim pictures above,
+  // made rounder by tools/make_heavy_art.py, with 24 px of margin added.
+  // Loaded only once a heavy athlete is on screen.
+  "protein-heavy": { ax: 127.34, ay: 514.6, s: 0.5 },
+  "pull-1-heavy": { ax: 111.97, ay: 24.23, s: 0.5 },
+  "pull-2-heavy": { ax: 113.84, ay: 89.4, s: 0.5 },
+  "bench-1-heavy": { ax: 364.87, ay: 454.95, s: 0.5 },
+  "bench-2-heavy": { ax: 364.87, ay: 454.95, s: 0.5 },
+  "sleep-heavy": { ax: 393.47, ay: 342.34, s: 0.5 },
+  "meal-heavy": { ax: 109.48, ay: 518.29, s: 0.5, frames: 9, fw: 214, fh: 548 },
+  "run-heavy": { ax: 172, ay: 376, s: 0.68, frames: 24, fw: 318, fh: 402 },
+  "squat-heavy": { ax: 204, ay: 616, s: 0.41, frames: 16, fw: 408, fh: 642 },
+  "work-heavy": { ax: 107, ay: 517, s: 0.5, frames: 14, fw: 214, fh: 541 },
   // The evolved phoenix (Ver.7.8), loaded only once it is on screen.
   "phoenix-stand": { ax: 141.97, ay: 505.73, s: 0.5 },
   "phoenix-idle": { ax: 115.44, ay: 502.24, s: 0.5 },
@@ -414,11 +427,15 @@ const art = {
   "phoenix-fly": { ax: 158.49, ay: 400, s: 0.5 },
   "phoenix-run": { ax: 71.6, ay: 243.6, s: 1, frames: 30, fw: 143, fh: 255 },
 };
+// The heavy pictures of the poses other than idle (idle-heavy loads at once).
+function heavyPose(name) {
+  return name.endsWith("-heavy") && name !== "idle-heavy";
+}
 const load = (name) =>
   (art[name].im.src = "art/athlete-" + name + ".webp?v=" + artVersion);
 for (const name in art) {
   art[name].im = new Image();
-  if (!name.startsWith("phoenix-")) load(name);
+  if (!name.startsWith("phoenix-") && !heavyPose(name)) load(name);
 }
 const ready = (...names) =>
   names.every((n) => art[n].im.complete && art[n].im.naturalWidth);
@@ -449,11 +466,33 @@ function mix(first, second, p, x, y) {
   if (t < 1) paint(first, x, y, Math.min(1, 2 - 2 * t));
   if (t > 0) paint(second, x, y, Math.min(1, 2 * t));
 }
+// The heavy build shows while a 肥満型 athlete has burned less than 78 fat
+// and has not yet reached the muscular build (an average chest/back/legs
+// level of 50), in every pose: the same rule as the standing picture.
+function heavyLook() {
+  const m = (s.chest + s.back + s.legs) / 3;
+  return s.type === "heavy" && s.fat < 78 && m < 50;
+}
+let heavyLoading = false;
+// The pictures to draw for a pose: the -heavy ones for the heavy build once
+// all of them have loaded (so two crossfading frames never mix builds), else
+// the slim ones. The first call for a heavy athlete starts the loading.
+function build(...names) {
+  if (!heavyLook()) return names;
+  if (!heavyLoading) {
+    heavyLoading = true;
+    for (const name in art) if (heavyPose(name)) load(name);
+  }
+  const heavy = names.map((n) => n + "-heavy");
+  return heavy.every((n) => art[n]) && ready(...heavy) ? heavy : names;
+}
+// Shadows under the heavy build are a little wider.
+const wide = (rx) => (heavyLook() ? rx * 1.2 : rx);
 // The muscular build shows from an average chest/back/legs level of 50.
 function painted(k, p, t) {
   if (k === "idle" && ready("idle")) {
     const m = (s.chest + s.back + s.legs) / 3;
-    if (s.type === "heavy" && s.fat < 78 && m < 50 && ready("idle-heavy")) {
+    if (heavyLook() && ready("idle-heavy")) {
       ellipse(320, 316, 61, 8, "#081b2a66");
       g.save();
       g.translate(320, 316);
@@ -473,30 +512,30 @@ function painted(k, p, t) {
   if (k === "pull" && ready("pull-1", "pull-2")) {
     for (let x of [216, 424])
       rect(x, pullBarY - 5, 8, 315 - (pullBarY - 5), ink);
-    ellipse(320, 318, 50, 7, "#081b2a44");
-    mix("pull-1", "pull-2", p, 320, pullBarY - 6);
+    ellipse(320, 318, wide(50), 7, "#081b2a44");
+    mix(...build("pull-1", "pull-2"), p, 320, pullBarY - 6);
     pullBar(false);
     return true;
   }
   if (k === "squat" && ready("squat")) {
-    ellipse(320, 316, 66, 8, "#081b2a66");
-    paint("squat", 320, 316, 1, Math.round(p * (art.squat.frames - 1)));
+    ellipse(320, 316, wide(66), 8, "#081b2a66");
+    paint(...build("squat"), 320, 316, 1, Math.round(p * (art.squat.frames - 1)));
     return true;
   }
   if (k === "bench" && ready("bench-1", "bench-2")) {
     ellipse(320, 318, 150, 9, "#081b2a66");
-    mix("bench-1", "bench-2", p, 320, 316);
+    mix(...build("bench-1", "bench-2"), p, 320, 316);
     return true;
   }
   if (k === "sleep" && ready("sleep")) {
     ellipse(320, 318, 170, 9, "#081b2a66");
-    paint("sleep", 320, 316);
+    paint(...build("sleep"), 320, 316);
     label("Z  z  z", 400, 120 + Math.sin(t * 2) * 6, 20);
     return true;
   }
   if (k === "protein" && ready("protein")) {
-    ellipse(320, 316, 58, 8, "#081b2a66");
-    paint("protein", 320, 316);
+    ellipse(320, 316, wide(58), 8, "#081b2a66");
+    paint(...build("protein"), 320, 316);
     return true;
   }
   // The meal plays its frames forward then back at 10 per second. Its source
@@ -505,8 +544,8 @@ function painted(k, p, t) {
   if ((k === "meal" || k === "birdfood") && ready("meal")) {
     const n = art.meal.frames,
       i = Math.floor(t * 10) % (2 * n - 2);
-    ellipse(320, 316, 58, 8, "#081b2a66");
-    paint("meal", 320, 316, 1, i < n ? i : 2 * n - 2 - i);
+    ellipse(320, 316, wide(58), 8, "#081b2a66");
+    paint(...build("meal"), 320, 316, 1, i < n ? i : 2 * n - 2 - i);
     return true;
   }
   // Treadmill run: 24 frames of running in place (two strides) at 24 per
@@ -515,8 +554,8 @@ function painted(k, p, t) {
   // frame), so the foot does not skate. The jump between strides is in the
   // frames themselves.
   if (k === "event" && ready("run")) {
-    ellipse(325, 330, 70, 6, "#0a161e88");
-    paint("run", 325, 330, 1, Math.floor(t * 24) % art.run.frames);
+    ellipse(325, 330, wide(70), 6, "#0a161e88");
+    paint(...build("run"), 325, 330, 1, Math.floor(t * 24) % art.run.frames);
     return true;
   }
   if (k === "run" && ready("run")) {
@@ -525,19 +564,19 @@ function painted(k, p, t) {
     rect(140, 313, 360, 17, ink);
     for (let i = 0; i < 9; i++)
       rect(140 + ((i * 40 + 4000 - t * speed) % 360), 317, 13, 3, "#e0ddd0");
-    ellipse(325, 314, 70, 6, "#10273066");
+    ellipse(325, 314, wide(70), 6, "#10273066");
     line([464, 311], [453, 159], 8, ink);
     line([453, 189], [409, 189], 7, ink);
     line([433, 143], [463, 163], 10, ink);
-    paint("run", 325, 314, 1, Math.floor(t * fps) % art.run.frames);
+    paint(...build("run"), 325, 314, 1, Math.floor(t * fps) % art.run.frames);
     return true;
   }
   // Part-time job: a looping walk with a box at 12 frames per second, drifting
   // slowly from side to side across the floor.
   if (k === "work" && ready("work")) {
     const x = 320 + Math.sin(t * 1.5) * 30;
-    ellipse(x, 316, 54, 8, "#081b2a66");
-    paint("work", x, 316, 1, Math.floor(t * 12) % art.work.frames);
+    ellipse(x, 316, wide(54), 8, "#081b2a66");
+    paint(...build("work"), x, 316, 1, Math.floor(t * 12) % art.work.frames);
     return true;
   }
   return false;
