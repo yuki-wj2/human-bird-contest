@@ -78,6 +78,9 @@ for pose in poses:
     cx=(bh[:,0]+bh[:,2])/2-(bs[:,0]+bs[:,2])/2
     # flicker: frame-to-frame change of heavy width beyond skinny's change
     jw=np.abs(np.diff(bh[:,2]-bh[:,0]))-np.abs(np.diff(bs[:,2]-bs[:,0]))
+    # 2枚の絵を重ねて切り替える途中（懸垂・ベンチ）は幅が動いて当然なので数えない。
+    fade=np.array([len(h['calls'])>1 for h in Hv])
+    jw=jw[~(fade[1:]|fade[:-1])]
     stats[pose]=dict(body_area_ratio=(round(wr.min(),2),round(wr.max(),2)), feet_shift_px=(int(dbot.min()),int(dbot.max())), head_shift_px=(int(dtop.min()),int(dtop.max())), center_shift_px=(int(cx.min()),int(cx.max())), extra_jump_px=int(jw.max()) if len(jw) else 0)
     if wr.min()<(1.05 if pose=='sleep' else 1.25): problems.append(f'{pose}: 肥満型の体（はだ＋シャツ）の面積が細身の{wr.min():.2f}倍しかないコマがある')
     if np.abs(dbot).max()>8: problems.append(f'{pose}: 足元が細身より最大{int(np.abs(dbot).max())}px（画面上{np.abs(dbot).max()/2:.0f}px）ずれる')
