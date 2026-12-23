@@ -37,6 +37,14 @@ PAD = 64  # 周りに足す余白（画像 px）
 #   axis: 胴の向きを決めておく（タンクトップが一部しか見えない絵）
 #   roi: タンクトップを探す範囲（絵の幅・高さに対する割合 x0, y0, x1, y1）
 #   limb: 手足の太らせ（ぼかしの幅, 押し出す量）画像 px
+#   arms: 腕の太らせを limb の何倍にするか（脚は 1 倍。省くと 0.45）
+#   props: 動かさない道具（バーベル・ベンチ）を探す範囲。元の絵の座標 x0, y0, x1, y1。
+#          範囲の中の灰色・黒（色の薄い）画素は、ふくらませずに元の場所のまま描く
+#   belly_at: おなかのふくらみの中心（胴の長さに対する位置。省くと 0.08）
+#   legs_from: 脚として強く太らせるのは胴の長さの何倍より下か（省くと 0.45。腕が腰まで下りる絵で大きく）
+#   soft_back: 横向きの絵で、背中の線のすぐ前を引き伸ばさない
+#   steady: 動く絵で、胴の長さと太さを全コマでそろえる
+#   cheeks: 顔の下半分（ほお・あご）を丸くする強さ（1 未満）
 #   keep: はだ色でも太らせない所（胴の長さ L・半分の太さ w を単位にした範囲）
 # ax/ay/s は今の scene.js の値（余白の分だけずらして表示する）。
 POSES = {
@@ -47,14 +55,18 @@ POSES = {
     "pull-2": dict(hips=(0, 1), front=None, belly=0.82, hip=0.78, face=0.38,
                    ax=89.84, ay=65.4, s=0.5),
     "bench-1": dict(hips=(-1, 0), front=(0, -1), belly=0.86, hip=0.45, face=0.45,
+                    props=[(264, 0, 450, 205), (180, 292, 566, 438)],
                     ax=340.87, ay=430.95, s=0.5),
     "bench-2": dict(hips=(-1, 0), front=(0, -1), belly=0.86, hip=0.45, face=0.45,
+                    props=[(280, 115, 450, 262), (180, 292, 566, 438)],
                     ax=340.87, ay=430.95, s=0.5),
-    "sleep": dict(hips=(-1, 0), front=(0, -1), belly=0.88, hip=0.8, face=0, limb=(10, 6),
-                  axis=(-1, 0.12), roi=(0.45, 0, 1, 0.6), keep=[(-9, -1.0, -9, 9)], ax=369.47, ay=318.34, s=0.5),
+    "sleep": dict(hips=(-1, 0), front=(0, -1), belly=0.88, hip=0.8, face=0, limb=(8, 3),
+                  axis=(-1, 0.12), roi=(0.45, 0, 1, 0.6),
+                  props=[(320, 122, 590, 190, "skin")], keep=[(-9, -1.0, -9, 9)], ax=369.47, ay=318.34, s=0.5),
     "meal": dict(fw=166, hips=(0, 1), front=None, belly=0.82, hip=0.78, face=0.38,
                  ax=85.48, ay=494.29, s=0.5),
-    "run": dict(fw=270, hips=(0, 1), front=(1, 0), belly=0.9, hip=0.75, face=0.3, limb=(12, 8), keep=[(-3, -0.5, -3, 3)],
+    "run": dict(fw=270, hips=(0, 1), front=(1, 0), belly=0.9, hip=0.75, face=0, limb=(12, 8), keep=[(-3, -0.5, -3, 3)],
+                axis=(-0.22, 1), steady=True, cheeks=0.5, belly_at=0.25, legs_from=0.8, soft_back=True,
                 ax=148, ay=352, s=0.68),
     "squat": dict(fw=360, hips=(0, 1), front=None, belly=0.82, hip=0.78, face=0.38,
                   ax=180, ay=592, s=0.41),
@@ -76,6 +88,23 @@ def skin_mask(a):
     mn = np.minimum(np.minimum(r, g), b)
     sat = (mx - mn) / np.maximum(mx, 1)
     return (al > 150) & (r >= g) & (g >= b) & (mx > 173) & (sat > 0.18) & (sat < 0.6) & (r - g > 20)
+
+
+def prop_mask(a, boxes):
+    """動かさない画素: 範囲の中の、色の薄い（灰色・黒・銀）画素。範囲の
+    最後に "skin" と書いたものは、はだの画素（寝ている絵の、ベッドに置いた腕）。"""
+    r, g, b, al = (a[..., i] for i in range(4))
+    mx = np.maximum(np.maximum(r, g), b)
+    mn = np.minimum(np.minimum(r, g), b)
+    gray = (al > 60) & ((mx - mn) / np.maximum(mx, 1) < 0.12)
+    skin = skin_mask(a)
+    out = np.zeros(gray.shape, bool)
+    for box in boxes:
+        x0, y0, x1, y1 = box[:4]
+        m = np.zeros(gray.shape, bool)
+        m[y0 + PAD:y1 + PAD, x0 + PAD:x1 + PAD] = True
+        out |= m & (skin if box[4:] == ("skin",) else gray)
+    return out
 
 
 def blur(m, sigma):
@@ -110,6 +139,10 @@ def inflate(a, pose, t):
         # 顔は目鼻がゆがむので外す（顔は warp のほおのふくらみだけで太らせる）。
         for u0, u1, v0, v1 in pose.get("keep", []) + [(-3, -0.64, -1.3, 1.3)]:
             m[(U > u0 * L) & (U < u1 * L) & (V > v0 * wd) & (V < v1 * wd)] = 0
+        # 腕は控えめに太らせる（強くすると腕や握りこぶしが腫れたように見える）。
+        # 腰より下（脚）は arms に関係なく太らせる。
+        legs = np.clip((U / L - pose.get("legs_from", 0.45)) / 0.2, 0, 1)
+        m *= legs + (1 - legs) * pose.get("arms", 0.45)
     sigma, D = pose.get("limb", (14, 19))
     B = blur(m, sigma)
     gy, gx = np.gradient(B)
@@ -149,11 +182,20 @@ def window(x, center, half):
     return np.cos(t * np.pi / 2) ** 2
 
 
-def warp(a, pose):
-    """ゆがめたあとの各画素が、元の絵のどこから来るか（逆写像）で描き直す。"""
+def warp(a, pose, size=None):
+    """ゆがめたあとの各画素が、元の絵のどこから来るか（逆写像）で描き直す。
+    size: 胴の長さ・太さ・横の位置 (L, w, x) を決めて渡すとき（動く絵で全コマそろえる）。"""
     t = torso(a, pose["hips"], pose.get("axis"), pose.get("roi"))
     if t is None:
         return a
+    if size:
+        # 腕でシャツの上や前が隠れても、すその位置は動かないので、すそから
+        # 決めた長さの半分だけ上を胴の中心にする。横の位置は全コマの真ん中。
+        c, u, v, Lf, wf = t
+        hem = c + u * Lf / 2
+        c = hem - u * size[0] / 2
+        c = np.array([size[2], c[1]])
+        t = (c, u, v, size[0], size[1])
     c, u, v, L, w = t
     front = pose["front"]
     side = front is not None
@@ -168,7 +210,7 @@ def warp(a, pose):
     V0 = V - anchor
     shrink = np.zeros_like(V)
     for key, uc, uh, reach in (
-        ("belly", 0.2, 0.62, 3.2),  # おなか（胴の下半分）
+        ("belly", pose.get("belly_at", 0.08), 0.72, 3.2),  # おなか
         ("hip", 0.8, 0.6, 2.3),  # 腰と太もも
         ("face", -0.74, 0.24, 1.5),  # 顔（あごとほお）
     ):
@@ -180,14 +222,51 @@ def warp(a, pose):
     shrink = np.minimum(shrink, 0.9)
     if side:
         shrink = np.where(V0 > 0, shrink, 0)
-    Vs = anchor + V0 * (1 - shrink)
+    if side and pose.get("soft_back"):
+        # 背中の線のすぐ前は引き伸ばさず、前へ行くほど強く引き伸ばす（背中の
+        # ふちの色が筋になって伸びないように）。g は 0 から V0 までのランプの積分。
+        r = 0.7 * w
+        g = np.where(V0 < r, np.maximum(V0, 0) ** 2 / (2 * r), V0 - r / 2)
+        Vs = anchor + V0 - shrink * g
+    else:
+        Vs = anchor + V0 * (1 - shrink)
     src = c + U[..., None] * u + Vs[..., None] * v
     # 手足の太らせ（inflate）を先に、胴のふくらみを後にかける。二つの写像を
     # つないでから一度だけ色を取るので、絵が二重にぼけない。
     ix, iy = inflate(a, pose, t)
     both = np.stack([ix, iy, np.zeros_like(ix), np.full_like(ix, 255)], -1)
     m = sample(both, src[..., 0], src[..., 1], premultiply=False)
-    return sample(a, m[..., 0], m[..., 1])
+    sx, sy = m[..., 0], m[..., 1]
+    if pose.get("cheeks"):
+        # 顔の下半分（ほおとあご）を丸くふくらませる。顔は、いちばん上の
+        # はだ（ひたい）から胴の長さの 0.45 倍までの帯のはだの画素（肩やこぶしは
+        # それより下にある）。その真ん中より少しあご側を中心に、まわりを拡大する。
+        sk = skin_mask(a)
+        if sk.any():
+            top = U[sk].min()
+            face = sk & (U < top + 0.45 * L)
+            fy, fx = np.median(yy[face]), np.median(xx[face])
+            jc = np.array([fx, fy]) + u * 0.12 * L + (v * 0.05 * L if side else 0)
+            R = 0.34 * L
+            dx, dy = xx - jc[0], yy - jc[1]
+            r2 = np.minimum((dx * dx + dy * dy) / (R * R), 1)
+            f = 1 - pose["cheeks"] * (1 - r2) ** 2
+            qx, qy = jc[0] + dx * f, jc[1] + dy * f
+            field = np.stack([sx, sy, np.zeros_like(sx), np.full_like(sx, 255)], -1)
+            q = sample(field, qx, qy, premultiply=False)
+            sx, sy = q[..., 0], q[..., 1]
+    if pose.get("props"):
+        # 道具の画素はゆがめない（写像を元の場所に戻す）。体が道具の上に
+        # ふくらんだ所は、道具が前に描かれる。
+        # 道具のある場所（ゆがめた先）と、道具から色を取る場所（ゆがめる元）の
+        # どちらでも、写像を元の場所に戻す。道具は元の形のまま一度だけ描かれる。
+        M = (blur(prop_mask(a, pose["props"]).astype(np.float64), 3) > 0.15)
+        M = np.clip(blur(M.astype(np.float64), 4) * 2, 0, 1)
+        Mi = np.stack([M, M, M, np.full_like(M, 255)], -1)
+        P = np.maximum(M, sample(Mi, sx, sy, premultiply=False)[..., 0])
+        sx = sx + (xx - sx) * P
+        sy = sy + (yy - sy) * P
+    return sample(a, sx, sy)
 
 
 def sample(a, x, y, premultiply=True):
@@ -221,10 +300,16 @@ def make(name, out):
     im = np.asarray(Image.open(ART / f"athlete-{name}.webp").convert("RGBA")).astype(np.float64)
     fw = pose.get("fw", im.shape[1])
     n = im.shape[1] // fw
-    frames = []
-    for i in range(n):
-        f = np.pad(im[:, i * fw:(i + 1) * fw], ((PAD, PAD), (PAD, PAD), (0, 0)))
-        frames.append(warp(f, pose))
+    raw = [np.pad(im[:, i * fw:(i + 1) * fw], ((PAD, PAD), (PAD, PAD), (0, 0))) for i in range(n)]
+    size = None
+    if pose.get("steady"):
+        # 動く絵では、胴の長さと太さを全コマの真ん中の値にそろえる（腕で
+        # シャツが隠れるコマで、おなかの大きさが変わらないように）。
+        ts = [torso(f, pose["hips"], pose.get("axis"), pose.get("roi")) for f in raw]
+        ts = [t for t in ts if t]
+        size = (float(np.median([t[3] for t in ts])), float(np.median([t[4] for t in ts])),
+                float(np.median([t[0][0] for t in ts])))
+    frames = [warp(f, pose, size) for f in raw]
     sheet = np.concatenate(frames, 1)
     img = Image.fromarray(np.clip(sheet + 0.5, 0, 255).astype(np.uint8), "RGBA")
     img.save(out / f"athlete-{name}-heavy.webp", "WEBP", quality=88, method=6)
