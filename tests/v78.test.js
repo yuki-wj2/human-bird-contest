@@ -181,9 +181,13 @@ test("the phoenix runs and takes off in the fire pictures", () => {
 
 test("the human athlete still uses the athlete pictures", () => {
   const run = game();
-  run("s.phoenix=false;s.birdfood=0;draw()");
+  // A new game picks the build at random; since Ver.7.16 the heavy build's
+  // bench press is its own sheet (athlete-bench-heavy), so check both builds.
+  run("s.phoenix=false;s.birdfood=0;s.type='skinny';draw()");
   const bench = frame(run, "bench", 0.1);
   assert.match(bench, /athlete-bench-1/);
+  run("s.type='heavy';s.fat=0;s.chest=s.back=s.legs=10;draw()");
+  assert.match(frame(run, "bench", 0.1), /athlete-bench-heavy/);
   assert.doesNotMatch(bench, /phoenix-/);
 });
 
@@ -209,10 +213,10 @@ test("a Ver.7.7 save of an evolved phoenix loads and shows the pictures", () => 
   assert.match(frame(run, "idle"), /athlete-phoenix-stand/);
 });
 
-test("the dev page says Ver.7.15", () => {
+test("the dev page says Ver.7.16", () => {
   const html = fs.readFileSync("test/index.html", "utf8");
-  assert.match(html, /Ver\.7\.15 開発版/);
-  assert.match(html, /js\/scene\.js\?v=7\.15"/);
+  assert.match(html, /Ver\.7\.16 開発版/);
+  assert.match(html, /js\/scene\.js\?v=7\.16"/);
 });
 
 test("an evolved phoenix that wins a contest gets the victory scene", () => {

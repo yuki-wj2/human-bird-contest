@@ -5,14 +5,15 @@
     python3 tools/make_heavy_art.py --only run squat
     python3 tools/make_heavy_art.py --out /tmp/check --sheet /tmp/check/sheet.png
 
-待機の肥満型（athlete-idle-heavy.webp）はユウキさんの絵があるので作らない。
-それ以外の場面（懸垂・ベンチプレス・睡眠・プロテイン・食事・ランニング・
-スクワット・アルバイト）は、細身の絵（make_athlete_art.py が作った
-test/art/athlete-<場面>.webp）を「液化」のようにゆがめて太らせる。
+待機とベンチプレス（Ver.7.16 から）の肥満型はユウキさんの絵があるので作らない
+（ベンチプレスは make_athlete_art.py の bench-heavy が作る）。それ以外の場面
+（懸垂・睡眠・プロテイン・食事・ランニング・スクワット・アルバイト）は、細身の絵
+（make_athlete_art.py が作った test/art/athlete-<場面>.webp）を「液化」のように
+ゆがめて太らせる。
 
 やり方: コマごとにタンクトップ（青緑の色）の場所を探し、胴の向き（肩→腰）と
 太さを測る。胴に沿った座標で、おなか・腰と太もも・顔のあたりを胴の横方向へ
-なめらかに引き伸ばす。正面の絵は左右へ、横向きの絵（ランニング・ベンチ・睡眠）
+なめらかに引き伸ばす。正面の絵は左右へ、横向きの絵（ランニング・睡眠）
 はおなかの側だけへふくらませる。絵が枠からはみ出さないように周りに余白
 （PAD）を足すので、scene.js の art 表の ax・ay・fw・fh は最後に表示する値を使う。
 
@@ -54,12 +55,6 @@ POSES = {
                    ax=87.97, ay=0.23, s=0.5),
     "pull-2": dict(hips=(0, 1), front=None, belly=0.82, hip=0.78, face=0.38,
                    ax=89.84, ay=65.4, s=0.5),
-    "bench-1": dict(hips=(-1, 0), front=(0, -1), belly=0.86, hip=0.45, face=0.45,
-                    props=[(264, 0, 450, 205), (180, 292, 566, 438)],
-                    ax=340.87, ay=430.95, s=0.5),
-    "bench-2": dict(hips=(-1, 0), front=(0, -1), belly=0.86, hip=0.45, face=0.45,
-                    props=[(280, 115, 450, 262), (180, 292, 566, 438)],
-                    ax=340.87, ay=430.95, s=0.5),
     "sleep": dict(hips=(-1, 0), front=(0, -1), belly=0.88, hip=0.8, face=0, limb=(8, 3),
                   axis=(-1, 0.12), roi=(0.45, 0, 1, 0.6),
                   props=[(320, 122, 590, 190, "skin")], keep=[(-9, -1.0, -9, 9)], ax=369.47, ay=318.34, s=0.5),

@@ -54,6 +54,7 @@ SOURCES = {
     "phoenix-pull": "phoenix-arms-up-user.png",  # 背中・腕を上げる（透明背景）
     "phoenix-squat-1": "phoenix-squat-up-user.png",  # スクワット・立つ（透明背景）
     "phoenix-squat-2": "phoenix-squat-down-user.png",  # スクワット・しゃがむ（透明背景）
+    "bench-heavy": "heavy-bench-user.gif",  # 肥満型のベンチプレス GIF 640x360・30 コマ（Ver.7.16 から。ユウキさんの絵）
     "phoenix-bench": "phoenix-bench-user.gif",  # ベンチプレス GIF 640x360・30 コマ（最初は黒から白へ明るくなる）
     "phoenix-jump": "phoenix-fire-jump-user.gif",  # 炎をまとって飛び上がる GIF 360x640・30 コマ（黒背景）。Ver.7.9 から使っていない
     "phoenix-fly": "phoenix-victory-user.png",  # 翼を広げて跳び上がる絵（透明背景 2048x2048）。離陸と大会優勝で使う
@@ -352,6 +353,82 @@ def make_phoenix_bench():
     return {"ax": 275 - x0, "ay": 358 - y0, "s": 0.52, "frames": len(frames), "fw": fw, "fh": fh}
 
 
+def match_at(a, tmpl, x0, y0, dxs, dys):
+    """tmpl（元は a の (x0, y0) にあった部分）が a のどこにあるかを、ずらし量で返す。"""
+    h, w = tmpl.shape
+    best = None
+    for dy in dys:
+        for dx in dxs:
+            y, x = y0 + dy, x0 + dx
+            if y < 0 or x < 0 or y + h > a.shape[0] or x + w > a.shape[1]:
+                continue
+            d = ((a[y:y + h, x:x + w] - tmpl) ** 2).mean()
+            if best is None or d < best[0]:
+                best = (d, dx, dy)
+    return best[1], best[2]
+
+
+def make_bench_heavy():
+    # ユウキさんの肥満型のベンチプレス GIF（30 コマ・頭が左）。0〜6 コマ目は黒い
+    # 背景に白い点のノイズ、7 コマ目は背景が崩れているので使わない。14 コマ目で
+    # バーが胸まで下り、24 コマ目でいちばん上まで上がる。この上げる動きの 11 コマを、
+    # 上（腕を伸ばす）→ 胸の順に並べ、ゲーム側で p に合わせて選ぶ（スクワットと同じ）。
+    # 21〜24 コマ目は上のおもりが絵の上の端で切れているので、バーが中くらいの高さで
+    # おもりが全部見える 20 コマ目から、おもりの上の部分を同じずれで写して足す。
+    # 下の端はベンチの脚と靴の裏で切れているので、そこを床に置く。
+    # 細身の絵（頭が右）と向きをそろえるため左右を反転する。
+    g = Image.open(SRC / SOURCES["bench-heavy"])
+    rgbs = []
+    for i in range(g.n_frames):
+        g.seek(i)
+        rgbs.append(rgb_of(g).astype(float))
+    gray = [r.mean(2) for r in rgbs]
+    ref = gray[20]
+    plates = [  # 20 コマ目のおもりの、手や頭にかからない部分（x0, y0, x1, y1）
+        (110, 80, 215, 135),  # 左（大きい方）
+        (330, 50, 372, 110),  # 右
+    ]
+    P = 40  # 上に足す行
+    order = [24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14]
+    frames = []
+    for i in order:
+        rgb = np.full((360 + P, 640, 3), 255.0)
+        rgb[P:] = rgbs[i]
+        for x0, y0, x1, y1 in plates:
+            dx, dy = match_at(gray[i], ref[y0:y1, x0:x1], x0, y0, range(-30, 20), range(-70, 40))
+            # 上に足した行（元の絵の外）を、20 コマ目のおもりで埋める
+            for yy in range(P):
+                sy = yy - P - dy
+                if not 0 <= sy < 360:
+                    continue
+                for xx in range(x0 - 70 + dx, x1 + 20 + dx):
+                    sx = xx - dx
+                    if 0 <= xx < 640 and 0 <= sx < 640 and ref[sy, sx] < 200:
+                        rgb[yy, xx] = rgbs[20][sy, sx]
+        rgb = rgb.astype(int)
+        bg = flood_background(white_bg(rgb, 232, 14))
+        gap = keep_regions(white_bg(rgb, 232, 14) & ~bg, 30)
+        fg = keep_big(~(bg | gap), 0.02)
+        a = Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))
+        im = Image.fromarray(rgb.astype(np.uint8)).convert("RGBA")
+        im.putalpha(a)
+        frames.append(im.transpose(Image.FLIP_LEFT_RIGHT))
+    al = np.array([np.asarray(f.getchannel("A")) for f in frames])
+    ys, xs = np.nonzero(al.max(0) > 20)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), 360 + P
+    fw, fh = x1 - x0, y1 - y0
+    save(sheet_of([f.crop((x0, y0, x1, y1)) for f in frames], fw, fh), "athlete-bench-heavy.webp")
+    # 大きさ: この GIF は人とおもりがベンチに対して 2 割ほど大きいので、座面
+    # （いちばん横に長い暗い行）を細身の絵（画面 205 px）より 1 割短い 185 px にし、
+    # 頭の大きさを細身の絵にほぼそろえる。位置合わせは座面の真ん中と、絵の下の端（床）。
+    dark = (rgbs[20].max(2) < 70)[200:300]
+    row = dark.sum(1).argmax()
+    cols = np.nonzero(dark[row])[0]
+    pad0, pad1 = 640 - cols.max(), 640 - cols.min()  # 反転後
+    s = 185 / (pad1 - pad0)
+    return {"ax": (pad0 + pad1) / 2 - x0, "ay": fh, "s": round(s, 3), "frames": len(frames), "fw": fw, "fh": fh}
+
+
 def fire_cut(rgb, R=31):
     """黒背景の火の鳥の GIF のコマを RGBA にする（色は透明度で割って戻す）。
 
@@ -435,6 +512,7 @@ MAKERS = {
     "phoenix-pull": lambda: make_phoenix_stand("phoenix-pull"),
     "phoenix-squat-1": lambda: make_phoenix_stand("phoenix-squat-1"),
     "phoenix-squat-2": lambda: make_phoenix_stand("phoenix-squat-2"),
+    "bench-heavy": make_bench_heavy,
     "phoenix-bench": make_phoenix_bench,
     # 画面で高さ約 230 px（離陸）・約 250 px（走る）にする
     "phoenix-jump": lambda: make_phoenix_gif("phoenix-jump", 0.36, 600),
