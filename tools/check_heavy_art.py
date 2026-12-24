@@ -15,7 +15,7 @@ tools/record_athlete_draws.js が test/js の scene.js・game.js を Node で動
 半透明のにじみが増えていないかも見る。顔や道具のゆがみは数字では分かりにくいので、
 --sheet の確認画像を目で見る。必要なもの: Node.js, Python 3, numpy, Pillow。
 """
-import argparse, json, re, subprocess, sys, tempfile
+import argparse, json, os, re, subprocess, sys, tempfile
 from collections import deque
 from pathlib import Path
 import numpy as np
@@ -84,7 +84,8 @@ for pose in poses:
     stats[pose]=dict(body_area_ratio=(round(wr.min(),2),round(wr.max(),2)), feet_shift_px=(int(dbot.min()),int(dbot.max())), head_shift_px=(int(dtop.min()),int(dtop.max())), center_shift_px=(int(cx.min()),int(cx.max())), extra_jump_px=int(jw.max()) if len(jw) else 0)
     if wr.min()<(1.05 if pose=='sleep' else 1.25): problems.append(f'{pose}: 肥満型の体（はだ＋シャツ）の面積が細身の{wr.min():.2f}倍しかないコマがある')
     if np.abs(dbot).max()>8: problems.append(f'{pose}: 足元が細身より最大{int(np.abs(dbot).max())}px（画面上{np.abs(dbot).max()/2:.0f}px）ずれる')
-    if np.abs(dtop).max()>16: problems.append(f'{pose}: 頭の高さが細身より最大{int(np.abs(dtop).max())}pxずれる')
+    # 待機とベンチプレスの肥満型はユウキさんの絵で、バーや頭の高さが細身と違って当然なので見ない。
+    if pose not in ('idle','bench') and np.abs(dtop).max()>16: problems.append(f'{pose}: 頭の高さが細身より最大{int(np.abs(dtop).max())}pxずれる')
     if len(jw) and jw.max()>30: problems.append(f'{pose}: コマ送りで幅が急に{int(jw.max())}px変わる所がある')
 # sheet-level checks
 art=open(REPO+'js/scene.js').read()
@@ -105,7 +106,7 @@ def holes(a):
     return int((m&~seen.astype(bool)).sum())
 sheet={}
 for name,body in table.items():
-    if name=='idle-heavy': continue
+    if name=='idle-heavy' or not os.path.exists(REPO+f'art/athlete-{name[:-6]}.webp'): continue  # ユウキさんの絵（細身の元がない）
     d={k.strip():float(v) for k,v in (kv.split(':') for kv in body.split(',') if ':' in kv)}
     im=np.asarray(Image.open(REPO+f'art/athlete-{name}.webp').convert('RGBA'))
     slim=np.asarray(Image.open(REPO+f'art/athlete-{name[:-6]}.webp').convert('RGBA'))

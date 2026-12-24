@@ -11,7 +11,7 @@ const sceneSource = fs.readFileSync("test/js/scene.js", "utf8");
 const saveKey = "human-bird-test";
 const poses = {
   pull: ["pull-1", "pull-2"],
-  bench: ["bench-1", "bench-2"],
+  bench: ["bench-1", "bench-2"], // heavy: bench-heavy (ユウキさんの GIF, Ver.7.16)
   squat: ["squat"],
   run: ["run"],
   event: ["run"],
@@ -109,14 +109,17 @@ function frame(run, k, q = 0.3) {
     .map(([src]) => (src.match(/athlete-([\w-]+)\.webp/) || [])[1])
     .filter(Boolean);
 }
+// The heavy picture names for a pose: the bench press has one sheet of frames.
+const heavyNames = (k, names) =>
+  k === "bench" ? ["bench-heavy"] : names.map((m) => m + "-heavy");
 const heavy = (fat = 0, level = 10) =>
   `s.type='heavy';s.fat=${fat};s.chest=s.back=s.legs=${level};draw();`;
 
 test("every heavy picture is in test/art and listed in the art table", () => {
-  for (const names of Object.values(poses))
-    for (const n of names) {
-      assert.ok(fs.existsSync(`test/art/athlete-${n}-heavy.webp`), n);
-      assert.match(sceneSource, new RegExp(`"${n}-heavy": \\{`), n);
+  for (const [k, names] of Object.entries(poses))
+    for (const n of heavyNames(k, names)) {
+      assert.ok(fs.existsSync(`test/art/athlete-${n}.webp`), n);
+      assert.match(sceneSource, new RegExp(`"${n}": \\{`), n);
     }
 });
 
@@ -128,7 +131,7 @@ test("a heavy athlete is drawn heavy in every pose", () => {
       const seen = frame(run, k, q);
       assert.ok(seen.length > 0, k);
       assert.ok(
-        seen.every((n) => names.map((m) => m + "-heavy").includes(n)),
+        seen.every((n) => heavyNames(k, names).includes(n)),
         `${k} at ${q}: ${seen}`,
       );
     }
@@ -183,4 +186,25 @@ test("the heavy look does not change the save", () => {
   run("task=null");
   const after = JSON.parse(run("JSON.stringify(s)"));
   assert.deepEqual(Object.keys(after).sort(), Object.keys(JSON.parse(before)).sort());
+});
+
+// Ver.7.16: the heavy bench press is ユウキさんの GIF, one sheet of frames from
+// the bar at the top (p = 0) to the bar on the chest (p = 1).
+test("the heavy bench press plays ユウキさんの frames by the bar's height", () => {
+  const run = game();
+  run(heavy());
+  const frameAt = (q) => {
+    run(
+      ready + "task=null;start('bench');task.n=1;task.t=task.a[3]*" + q +
+        ";drawn.length=0;draw()",
+    );
+    const call = JSON.parse(run("JSON.stringify(drawn)")).find(([src]) =>
+      /athlete-bench-heavy\.webp/.test(src),
+    );
+    assert.ok(call, "bench-heavy drawn at " + q);
+    return Math.round(call[1][0] / 529);
+  };
+  assert.equal(frameAt(0), 0);
+  assert.equal(frameAt(0.5), 10);
+  assert.equal(frameAt(0.25), 5);
 });

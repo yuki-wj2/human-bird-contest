@@ -389,7 +389,7 @@ function nutrition(drink, q, arm, leg, bulk) {
 // ax/ay is the anchor in image pixels, s the canvas scale, and a sheet of
 // frames sets frames/fw/fh. A pose whose images have not loaded is drawn.
 // Bump when any athlete image changes, so browsers do not keep an old one.
-const artVersion = 5;
+const artVersion = 6;
 const art = {
   idle: { ax: 85.18, ay: 490.6, s: 0.5 },
   "idle-heavy": { ax: 129.5, ay: 748, s: 0.328 },
@@ -411,12 +411,14 @@ const art = {
   "protein-heavy": { ax: 167.34, ay: 554.6, s: 0.5 },
   "pull-1-heavy": { ax: 151.97, ay: 64.23, s: 0.5 },
   "pull-2-heavy": { ax: 153.84, ay: 129.4, s: 0.5 },
-  "bench-1-heavy": { ax: 404.87, ay: 494.95, s: 0.5 },
-  "bench-2-heavy": { ax: 404.87, ay: 494.95, s: 0.5 },
   "sleep-heavy": { ax: 433.47, ay: 382.34, s: 0.5 },
   "meal-heavy": { ax: 149.48, ay: 558.29, s: 0.5, frames: 9, fw: 294, fh: 628 },
   "run-heavy": { ax: 212, ay: 416, s: 0.68, frames: 24, fw: 398, fh: 482 },
   "squat-heavy": { ax: 244, ay: 656, s: 0.41, frames: 16, fw: 488, fh: 722 },
+  // Ver.7.16: the heavy bench press is ユウキさんの GIF (11 frames from the bar
+  // at the top to the chest, mirrored so the head is on the right like the
+  // slim pictures), made by tools/make_athlete_art.py; the frame follows p.
+  "bench-heavy": { ax: 320.0, ay: 395.0, s: 0.5, frames: 11, fw: 529, fh: 395 },
   "work-heavy": { ax: 147, ay: 557, s: 0.5, frames: 14, fw: 294, fh: 621 },
   // The evolved phoenix (Ver.7.8), loaded only once it is on screen.
   "phoenix-stand": { ax: 141.97, ay: 505.73, s: 0.5 },
@@ -524,8 +526,11 @@ function painted(k, p, t) {
     return true;
   }
   if (k === "bench" && ready("bench-1", "bench-2")) {
-    ellipse(320, 318, 150, 9, "#081b2a66");
-    mix(...build("bench-1", "bench-2"), p, 320, 316);
+    ellipse(320, 318, wide(150), 9, "#081b2a66");
+    if (build("bench")[0] === "bench-heavy") {
+      const n = art["bench-heavy"].frames;
+      paint("bench-heavy", 320, 316, 1, Math.round(p * (n - 1)));
+    } else mix("bench-1", "bench-2", p, 320, 316);
     return true;
   }
   if (k === "sleep" && ready("sleep")) {
